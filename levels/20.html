@@ -1,0 +1,1418 @@
+<!doctype html>
+<html lang="zh-Hant">
+<script>if(/[?&]embed=1\b/.test(location.search))document.documentElement.classList.add('embed')</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>第 20 關：平分以後變多少</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;700&display=swap">
+<style>
+/* repo 轉教學動畫網頁｜通用骨架（黑板舞台）。新動畫只改「設定區」與「場景區」。 */
+:root{
+  --board:#23392f; --board-deep:#1a2b23; --frame:#6e4c31;
+  --chalk:#efe9d8; --chalk-dim:#a9b3a6;
+  --yellow:#f2c14e; --orange:#e8875b; --blue:#7fb6d9; --green:#8fd18a; --red:#e66a5c;
+  --font-chalk:"LXGW WenKai TC","Kaiti TC","DFKai-SB","BiauKai",serif;
+  --font-body:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;
+  color-scheme:dark;
+}
+html,body{background:var(--board-deep);color:var(--chalk)}
+body{margin:0;font-family:var(--font-body)}
+/* ===== 播放器版面公版（研習平台頁同一套規則）=====
+   1) 播放區 .player（標題列＋舞台＋字幕＋控制列）剛好佔一個視窗高；章節、延伸閱讀、出處在下方，往下捲才看到。
+   2) 舞台吃「扣掉標題列、字幕、控制列後的剩餘空間」：.stage-area 是容器查詢容器，.board 用 cqw／cqh 算出 16:9 最大尺寸並置中；
+      木框寬度只用 --bw 變數計入（SVG 本身維持 16:9），不得再用固定像素去扣高度。
+   3) 進度條列可收合（#toggleSeek），預設收起；收起時舞台自動變大。字幕至少預留兩行，段落切換時舞台不跳動。    4) 標註工具（手寫筆跡＋文字，.annoLayer 掛在 .board 內）：「標註工具 ▸／▾」（#toggleInk）收合一列工具列，預設收起；標註以段落為單位、只存在記憶體；?embed=1 不啟用。 */
+.wrap{max-width:1600px;margin:0 auto;padding-inline:16px;padding-bottom:28px;display:flex;flex-direction:column;gap:14px}
+.player{box-sizing:border-box;height:100vh;height:100dvh;padding-block:12px;display:flex;flex-direction:column;gap:10px;min-height:0}
+.player>header,.player>.controls{flex:none}
+.theater{flex:1 1 0;min-height:0;display:flex;flex-direction:column;gap:10px;align-items:center}
+.theater .caption{align-self:stretch;flex:none}
+.stage-area{flex:1 1 0;min-height:0;align-self:stretch;display:flex;align-items:center;justify-content:center;container-type:size}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 16px}
+h1{font-family:var(--font-chalk);font-weight:700;font-size:clamp(1.3rem,2.6vw,1.9rem);margin:0}
+.sub{color:var(--chalk-dim);font-size:.95rem;margin:0}
+.board{--bw:14px;box-sizing:border-box;border:var(--bw) solid var(--frame);border-radius:6px;background:var(--board);box-shadow:inset 0 0 60px rgba(0,0,0,.45);flex:none;max-width:100%;
+  width:100%;width:min(100cqw, calc((100cqh - 2 * var(--bw)) * 16 / 9 + 2 * var(--bw)))}
+/* 全螢幕：theater 本身就是全螢幕元素，沿用同一套規則（舞台吃剩餘空間、字幕預留兩行；字幕字級與行高用 vh／vw） */
+.theater:fullscreen{background:var(--board-deep);gap:1.5vh;padding:2vh 2vw;box-sizing:border-box}
+.theater:fullscreen .caption{text-align:center;font-size:min(2.4vw,3.2vh);line-height:1.4;min-height:2.8em;max-width:100%}
+@media (max-width:640px){.board{--bw:8px}}
+/* 內嵌（?embed=1）：只留舞台與字幕，尺寸全用 vh，播放由外層 postMessage 控制（版面公版不套用） */
+html.embed body{padding:0;overflow:hidden}
+html.embed header,html.embed .controls,html.embed .chapters,html.embed .works,html.embed .note{display:none}
+html.embed .wrap{max-width:none;gap:0;padding:0}
+html.embed .player,html.embed .stage-area{display:contents}
+html.embed .stage-area{container-type:normal}
+html.embed .theater{flex:none;gap:1vh}
+html.embed .board{width:min(100%, calc(89vh * 16 / 9));border-width:1.4vh}
+html.embed .caption{font-size:2.6vh;line-height:1.4;min-height:3.8vh;text-align:center;padding:0 1vh;margin:0}
+.board svg{display:block;width:100%;height:auto;aspect-ratio:16/9}
+.caption{font-family:var(--font-chalk);text-align:center;font-size:clamp(1.05rem,2.2vw,1.45rem);line-height:1.5;min-height:3em;margin:0}
+.caption b{color:var(--yellow);font-weight:700}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+#fs{margin-left:auto}
+button{font:inherit;font-size:.95rem;color:var(--chalk);background:transparent;border:1.5px solid var(--chalk-dim);border-radius:999px;padding:.4em 1em;cursor:pointer}
+button:hover{border-color:var(--yellow);color:var(--yellow)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
+#play{min-width:5.5em;border-color:var(--yellow);color:var(--yellow)}
+#toggleSeek[aria-expanded="true"]{border-color:var(--yellow);color:var(--yellow)}
+/* 進度條列：獨佔 .controls 的第二列；黃色 6px 粗軌道畫在 #seekMarks（細線＝段落分界），上面疊透明的 range 與 16px 圓拇指 */
+.seekrow{display:flex;flex:1 0 100%;align-items:center;gap:12px}
+.seekrow[hidden]{display:none}
+#seekWrap{position:relative;flex:1 1 200px;min-width:120px;height:20px}
+#scrub{position:relative;z-index:1;-webkit-appearance:none;appearance:none;display:block;width:100%;height:20px;padding:0;margin:0;border:0;border-radius:0;background:transparent;cursor:pointer}
+#scrub::-webkit-slider-runnable-track{height:6px;background:transparent}
+#scrub::-moz-range-track{height:6px;border:0;background:transparent}
+#scrub::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:16px;height:16px;margin-top:-5px;border:2px solid var(--board-deep);border-radius:50%;background:var(--yellow)}
+#scrub::-moz-range-thumb{box-sizing:border-box;width:16px;height:16px;border:2px solid var(--board-deep);border-radius:50%;background:var(--yellow)}
+#seekMarks{position:absolute;left:8px;right:8px;top:7px;height:6px;border-radius:3px;overflow:hidden;background:var(--yellow);pointer-events:none}
+#seekMarks i{position:absolute;top:0;bottom:0;width:1px;background:var(--board-deep)}
+#time{flex:none;width:8.5em;text-align:right;font-variant-numeric:tabular-nums;color:var(--chalk-dim);font-size:.85rem}
+/* 標註工具（手寫筆跡＋文字）：標註層蓋在舞台上，平常 pointer-events:none，只有畫筆／文字啟用時才攔截；?embed=1 不建立 */
+.board{position:relative}
+.annoLayer{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:2;--u:1px}
+.annoLayer canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;background:none;border-radius:0;aspect-ratio:auto;box-shadow:none}
+.annoLayer canvas.on{pointer-events:auto;touch-action:none;cursor:crosshair}
+.annoLayer canvas.on.text-mode{cursor:text}
+.annoLabels{position:absolute;inset:0;pointer-events:none}
+.annoLabel{position:absolute;transform:translateY(-50%);font-family:var(--font-chalk,serif);font-size:calc(34 * var(--u));font-weight:700;line-height:1.25;padding:calc(4 * var(--u)) calc(14 * var(--u));background:rgba(26,43,35,.82);border:calc(2 * var(--u)) solid;border-radius:calc(10 * var(--u));white-space:pre-wrap;max-width:56%;word-break:break-word}
+.annoInput{position:absolute;transform:translateY(-50%);box-sizing:border-box;width:max(180px,32%);max-width:92%;font-family:var(--font-chalk,serif);font-size:max(16px,calc(30 * var(--u)));font-weight:700;pointer-events:auto;background:rgba(26,43,35,.95);border:2px dashed var(--yellow,#f2c14e);color:var(--chalk,#efe9d8)}
+.annoInput[hidden]{display:none}
+#toggleInk[aria-expanded="true"]{border-color:var(--yellow,#f2c14e);color:var(--yellow,#f2c14e)}
+/* 工具列：獨佔 .controls 的一整列 */
+.annoRow{display:flex;flex:1 0 100%;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.annoRow[hidden]{display:none}
+.annoSwatches{display:inline-flex;align-items:center;gap:8px}
+.annoSwatch{width:26px;height:26px;border-radius:50%;padding:0;border:2px solid transparent}
+.annoSwatch[aria-pressed="true"]{border-color:#fff;outline:2px solid var(--board-deep,var(--bg,#1a2b23))}
+.annoRow button[aria-pressed="true"]:not(.annoSwatch){border-color:var(--yellow,#f2c14e);color:var(--board-deep,#1a2b23);background:var(--yellow,#f2c14e)}
+.chapters{display:flex;flex-wrap:wrap;gap:6px;padding:0;margin:0;list-style:none}
+.chapters button{font-size:.85rem;padding:.25em .8em;border-color:rgba(239,233,216,.25);color:var(--chalk-dim)}
+.chapters button[aria-current="true"]{border-color:var(--yellow);color:var(--yellow)}
+.note{color:var(--chalk-dim);font-size:.85rem;margin:0}
+.works h2{font-family:var(--font-chalk);font-size:1.15rem;margin:0 0 6px;color:var(--yellow)}
+.works ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px 16px}
+.works a{color:var(--chalk);text-underline-offset:3px}
+.works span{display:block;color:var(--chalk-dim);font-size:.85rem}
+/* 顏色由 txt() 的 fill 屬性決定；CSS 類別若寫 fill 會蓋掉它，所以預設色只給沒寫 fill 的文字（0.4.5） */
+.t-chalk{font-family:var(--font-chalk)}
+.t-body{font-family:var(--font-body)}
+.t-chalk:not([fill]),.t-body:not([fill]){fill:var(--chalk)}
+</style>
+
+<div class="wrap">
+  <section class="player" aria-label="動畫播放器">
+    <header>
+      <h1 id="title"></h1>
+      <p class="sub" id="subtitle"></p>
+    </header>
+    <div class="theater" id="theater">
+      <div class="stage-area"><div class="board"><svg id="stage" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid meet" role="img"></svg></div></div>
+      <p class="caption" id="caption" aria-live="polite"></p>
+    </div>
+    <div class="controls">
+      <button id="prev" type="button">上一段</button>
+      <button id="play" type="button">播放</button>
+      <button id="next" type="button">下一段</button>
+      <button id="toggleSeek" type="button" aria-expanded="false" aria-controls="seekrow">進度條 ▸</button>
+      <button id="fs" type="button">全螢幕</button>
+      <div class="seekrow" id="seekrow" hidden>
+        <div id="seekWrap">
+          <input id="scrub" type="range" min="0" max="1" step="0.05" value="0" aria-label="時間軸">
+          <div id="seekMarks" aria-hidden="true"></div>
+        </div>
+        <span id="time"></span>
+      </div>
+    </div>
+  </section>
+  <ul class="chapters" id="chapters"></ul>
+  <section class="works" aria-labelledby="works-h"><h2 id="works-h">延伸閱讀</h2><ul id="works"></ul></section>
+  <p class="note" id="note"></p>
+</div>
+
+<script>
+'use strict';
+// ===================== 設定區（段落與字幕由 timing.json 注入）=====================
+// ===== 教學動畫共用圖形（不得與範本播放器或工具重名）=====
+const C = { yellow: 'var(--yellow)', blue: 'var(--blue)', green: 'var(--green)', red: 'var(--red)', orange: 'var(--orange)', purple: '#b9a3e3', chalk: 'var(--chalk)', dim: 'var(--chalk-dim)', deep: 'var(--board-deep)' };
+function arrow(x1, y1, x2, y2, color = C.dim, op = 1, both = false, k = 1, dash = '') {
+  const ex = lerp(x1, x2, k), ey = lerp(y1, y2, k);
+  const ang = Math.atan2(y2 - y1, x2 - x1), h = 16;
+  const head = (x, y, a) => `<polygon points="${x},${y} ${x - h * Math.cos(a - 0.45)},${y - h * Math.sin(a - 0.45)} ${x - h * Math.cos(a + 0.45)},${y - h * Math.sin(a + 0.45)}" fill="${color}"/>`;
+  let g = `<g opacity="${op}"><line x1="${x1}" y1="${y1}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="4" stroke-linecap="round"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
+  if (k >= 0.99) { g += head(x2, y2, ang); if (both) g += head(x1, y1, ang + Math.PI); }
+  return g + '</g>';
+}
+// 曲線箭頭：二次貝茲，k 為繪製進度（以 dasharray 截斷）
+function curve(x1, y1, cx, cy, x2, y2, color = C.dim, op = 1, k = 1, label = '', lx = 0, ly = 0) {
+  const len = 1400;
+  let g = `<g opacity="${op}"><path d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="4" stroke-dasharray="10 9" pathLength="${len}" style="stroke-dashoffset:0"/>`;
+  if (k < 0.99) g = `<g opacity="${op}"><path d="M${x1} ${y1} Q${cx} ${cy} ${x2} ${y2}" fill="none" stroke="${color}" stroke-width="4" pathLength="${len}" stroke-dasharray="${(len * k).toFixed(1)} ${len}"/>`;
+  else {
+    const a = Math.atan2(y2 - cy, x2 - cx), h = 16;
+    g += `<polygon points="${x2},${y2} ${x2 - h * Math.cos(a - 0.45)},${y2 - h * Math.sin(a - 0.45)} ${x2 - h * Math.cos(a + 0.45)},${y2 - h * Math.sin(a + 0.45)}" fill="${color}"/>`;
+  }
+  if (label) g += txt(lx, ly, label, { c: 't-body', s: 24, f: color, o: k >= 0.99 ? 1 : 0 });
+  return g + '</g>';
+}
+function hframe(x, y, w, h, op, label = '', color = C.yellow, glow = 0, size = 32) {
+  return `<g opacity="${op}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="26" fill="rgba(242,193,78,${0.04 + 0.08 * glow})" stroke="${color}" stroke-width="${4 + 2 * glow}" stroke-dasharray="16 12"/>` +
+    (label ? txt(x + 26, y + 44, label, { s: size, w: 1, f: color }) : '') + '</g>';
+}
+function card(x, y, W, h, op, lines, color = C.chalk) {
+  // lines: [[文字, 字級, 顏色, 粗體, 字型類別, 置中]]，依序往下排
+  let g = `<g opacity="${op}">${box(x, y, W, h, color, 1, C.deep)}`;
+  let yy = y + 14;
+  for (const [s, size = 28, f = C.chalk, bold = false, c = 't-chalk', cx = false] of lines) {
+    yy += size * 1.25;
+    g += txt(cx ? x + W / 2 : x + 24, yy, s, { s: size, f, w: bold, c, a: cx ? 'middle' : 'start' });
+    yy += size * 0.3;
+  }
+  return g + '</g>';
+}
+function ccard(x, y, w, h, op, title, sub, color = C.chalk, tsize = 32, ssize = 24) {
+  return `<g opacity="${op}">${box(x, y, w, h, color, 1, C.deep)}` +
+    txt(x + w / 2, y + h / 2 + (sub ? -6 : tsize * 0.35), title, { a: 'middle', s: tsize, w: 1, f: color }) +
+    (sub ? txt(x + w / 2, y + h / 2 + ssize + 8, sub, { a: 'middle', c: 't-body', s: ssize, f: C.dim }) : '') + '</g>';
+}
+function chip(x, y, w, label, op, color = C.chalk, size = 26, h = 58) {
+  return `<g opacity="${op}">${box(x, y, w, h, color, 1, C.deep)}${txt(x + w / 2, y + h / 2 + size * 0.36, label, { a: 'middle', s: size, f: color })}</g>`;
+}
+function tick(x, y, s, op, color = C.green) {
+  return `<path d="M${x - s} ${y} L${x - s / 3} ${y + s * 0.7} L${x + s} ${y - s * 0.8}" fill="none" stroke="${color}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="${op}"/>`;
+}
+function cross(x, y, s, op, color = C.red) {
+  return `<g opacity="${op}" stroke="${color}" stroke-width="12" stroke-linecap="round"><line x1="${x - s}" y1="${y - s}" x2="${x + s}" y2="${y + s}"/><line x1="${x + s}" y1="${y - s}" x2="${x - s}" y2="${y + s}"/></g>`;
+}
+function dot(x, y, r, color, op = 1) { return `<circle cx="${x}" cy="${y}" r="${r}" fill="${color}" opacity="${op}"/>`; }
+function underline(x1, x2, y, k, color = C.yellow, op = 1) { return `<line x1="${x1}" y1="${y}" x2="${lerp(x1, x2, k)}" y2="${y}" stroke="${color}" stroke-width="4" opacity="${op}"/>`; }
+// 依進度逐一出現：第 i 個元素在 t0 + i*step 開始、花 dur 秒
+const stagger = (u, t0, i, step = 0.6, dur = 0.7) => ease(P(u, t0 + i * step, t0 + i * step + dur));
+
+const META = {
+  "title": "第 20 關：平分以後變多少",
+  "subtitle": "先看動畫，再換你動手",
+  "ariaLabel": "像素風的小島上，用實際的東西說明「平分以後變多少」",
+  "note": "題目類型整理自國小數學評量的試題解析，題目已改寫。像素小島的造型與光影做法取自 GitHub 專案 bai-collab/pixel-island-2-5d（提交 257907c）。看動畫時：空白鍵播放或暫停，左右方向鍵切換段落，F 鍵全螢幕。換你動手時：選到黃色把手後，按方向鍵也可以改變形狀。",
+  "works": []
+};
+// ===== VX：2.5D 圖層堆疊引擎（WebGL2）=====
+// 做法與光影算法改寫自 bai-collab/pixel-island-2-5d（提交 257907c）的 sprite-2-5d/index.html。
+// 沒有自己的時間、沒有滑鼠、沒有亂數：同一份 frame 一定畫出同一張圖。說明見 SCENE-GUIDE.md。
+const VX = (() => {
+  const LOW_W = 400, LOW_H = 225, UNIT = 1600 / LOW_W; // 畫布內部解析度；1 個像素點＝舞台 4 單位
+  const MAX_ROWS = 2048, SHADOW = 1024, SHADOW_R = 100, SHADOW_AT = [0, -20, 10]; // 影子貼圖蓋住以小島為中心、半徑 100 的範圍
+  const RAD = Math.PI / 180;
+  const hash = (x, y, z) => { let n = (Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(z, 1440662683)) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+  const pick = (list, r) => list[Math.max(0, Math.min(list.length - 1, Math.floor(r * list.length)))];
+  const rgb = (c) => [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)];
+
+  /* ---------- 1. 模型：一次建好的圖層疊 ---------- */
+  const models = new Map();
+  // f(x, y, z) 回傳 '#rrggbb'（後面加 * ＝不描邊的亮點）或 null；x 往右、y 往前（靠近觀眾）、z 往上
+  // opts.anchor：[x, y] 旋轉與擺放的基準點（預設正中間）；opts.inside：空心物件的內部；opts.outline：false ＝不描邊；opts.shadow：false ＝不投影
+  function model(name, w, d, h, f, opts = {}) {
+    if (models.has(name)) throw new Error(`模型「${name}」重複定義，請加上自己的前綴，例如 ch4.${name}`);
+    if (![w, d, h].every((v) => Number.isInteger(v) && v > 0 && v <= 256)) throw new Error(`模型「${name}」的寬、深、高要是 1～256 的整數`);
+    models.set(name, { name, w, d, h, f, anchor: opts.anchor || [w / 2, d / 2], inside: opts.inside || null, outline: opts.outline !== false, shadow: opts.shadow !== false, data: null, tex: null });
+    return name;
+  }
+  function build(m) { // 切成圖層，順便算好每一格的朝向與角落的暗度（算法同素材庫）
+    const { w, d, h, f } = m, size = w * d * h, color = new Uint8Array(size * 4), normal = new Uint8Array(size * 4), full = new Uint8Array(size);
+    for (let z = 0, i = 0; z < h; z++) for (let y = 0; y < d; y++) for (let x = 0; x < w; x++, i++) {
+      const c = f(x, y, z);
+      if (m.inside && m.inside(x, y, z)) full[i] = 1;
+      if (!c) continue;
+      const v = rgb(c), o = i * 4;
+      full[i] = 1; color[o] = v[0]; color[o + 1] = v[1]; color[o + 2] = v[2]; color[o + 3] = c.length > 7 ? 128 : 255;
+    }
+    const has = (x, y, z) => x >= 0 && y >= 0 && z >= 0 && x < w && y < d && z < h && full[(z * d + y) * w + x];
+    for (let z = 0, i = 0; z < h; z++) for (let y = 0; y < d; y++) for (let x = 0; x < w; x++, i++) {
+      if (!color[i * 4 + 3]) continue;
+      let nx = 0, ny = 0, nz = 0;
+      for (let c = -1; c <= 1; c++) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (!has(x + a, y + b, z + c)) { nx += a; ny += b; nz += c; }
+      const l = Math.hypot(nx, ny, nz); let open = 0, all = 0;
+      if (l) {
+        nx /= l; ny /= l; nz /= l;
+        for (let c = -2; c <= 2; c++) for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (a * nx + b * ny + c * nz > .6) { all++; if (!has(x + a, y + b, z + c)) open++; }
+      } else nz = 1;
+      const o = i * 4;
+      normal[o] = nx * 127 + 128; normal[o + 1] = ny * 127 + 128; normal[o + 2] = nz * 127 + 128; normal[o + 3] = all ? open / all * 255 : 255;
+    }
+    m.data = { color, normal };
+  }
+
+  /* ---------- 2. 鏡頭：單位是度；畫面與 SVG 標籤用同一組算式 ---------- */
+  function lens(cam) {
+    const a = cam.turn * RAD, b = cam.tilt * RAD;
+    return { c: Math.cos(a), s: Math.sin(a), st: Math.sin(b), ct: Math.cos(b), x: cam.x, y: cam.y, z: cam.z, zoom: cam.zoom };
+  }
+  // 小島上的一點 → 舞台 1600×900 座標 [X, Y]
+  function project(cam, x, y, z = 0) {
+    const l = lens(cam), qx = x - l.x, qy = y - l.y, sx = l.c * qx - l.s * qy, sy = l.s * qx + l.c * qy;
+    return [800 + sx * l.zoom * UNIT, 450 + (sy * l.st - (z - l.z) * l.ct) * l.zoom * UNIT];
+  }
+
+  /* ---------- 3. 顯示卡程式 ---------- */
+  const HEAD = '#version 300 es\nprecision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler2D; precision highp isampler2D;\n';
+  // 每個實例在 rows 貼圖佔一列 5 點：0 位置xyz＋旗標（1 描邊、2 夾角小於等於 180 的扇形、4 大於 180 的扇形）；1 cos、sin、縮放xy；2 縮放z、透明度、亮度、0；3 扇形兩邊方向；4 染色
+  const LAYER_VERT = HEAD + `
+uniform sampler2D rows; uniform vec2 dim, anchor; uniform int first, layers, repeat;
+uniform bool sunView; uniform vec4 cam; uniform vec3 target; uniform float zoom; uniform vec2 res;
+uniform vec3 sunU, sunV, sun; uniform vec4 sunBox;
+out vec2 at; flat out int layer, row;
+void main() {
+  row = first + gl_InstanceID / (layers * repeat);
+  int k = gl_InstanceID % (layers * repeat); layer = k / repeat;
+  vec4 a = texelFetch(rows, ivec2(0, row), 0), b = texelFetch(rows, ivec2(1, row), 0), c = texelFetch(rows, ivec2(2, row), 0);
+  at = vec2(gl_VertexID & 1, gl_VertexID >> 1) * dim;
+  vec2 q = (at - anchor) * b.zw;
+  vec3 p = vec3(a.x + b.x * q.x + b.y * q.y, a.y - b.y * q.x + b.x * q.y, a.z + (float(layer) + float(k % repeat + 1) / float(repeat)) * c.x);
+  if (sunView) { p -= sunBox.xyz; gl_Position = vec4(vec3(dot(p, sunU), dot(p, sunV), -dot(p, sun)) / sunBox.w, 1); return; }
+  p.xy -= target.xy;
+  float x = cam.x * p.x - cam.y * p.y, y = cam.y * p.x + cam.x * p.y;
+  gl_Position = vec4(x * zoom * 2.0 / res.x, -(y * cam.z - (p.z - target.z) * cam.w) * zoom * 2.0 / res.y, -(y * cam.w + p.z * cam.z) / 500.0, 1);
+}`;
+  const LAYER_FRAG = (shadow) => HEAD + `
+uniform sampler2D rows; uniform sampler2DArray colors, normals; uniform vec2 dim, anchor;
+in vec2 at; flat in int layer, row;
+${shadow ? '' : 'layout(location = 0) out vec4 outColor; layout(location = 1) out vec4 outNormal; layout(location = 2) out ivec4 outPlace;'}
+float side(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
+void main() {
+  ivec3 v = ivec3(clamp(floor(at), vec2(0), dim - 1.0), layer);
+  vec4 col = texelFetch(colors, v, 0); if (col.a < 0.1) discard;
+  vec4 a = texelFetch(rows, ivec2(0, row), 0), b = texelFetch(rows, ivec2(1, row), 0), c = texelFetch(rows, ivec2(2, row), 0);
+  int flags = int(a.w);
+  if (flags > 1) {                                       // 只留扇形：用連續座標判斷，兩邊的角度才準
+    vec4 w = texelFetch(rows, ivec2(3, row), 0); vec2 q = (at - anchor) * b.zw; q.y = -q.y;
+    bool in0 = side(w.xy, q) >= 0.0, in1 = side(q, w.zw) >= 0.0;
+    if ((flags & 2) > 0 ? !(in0 && in1) : !(in0 || in1)) discard;
+  }
+${shadow ? `
+  if (c.y < 0.5) discard;` : `                              // 半透明到一半以下就不投影
+  vec4 n = texelFetch(normals, v, 0); vec3 d = n.xyz * 2.0 - 1.0; d.xy = vec2(b.x * d.x + b.y * d.y, -b.y * d.x + b.x * d.y);
+  vec2 q = (vec2(v.xy) + 0.5 - anchor) * b.zw;
+  vec3 p = vec3(a.x + b.x * q.x + b.y * q.y, a.y - b.y * q.x + b.x * q.y, a.z + (float(layer) + 0.5) * c.x);
+  outColor = col; outNormal = vec4(d * 0.5 + 0.5, n.a); outPlace = ivec4(floor(p * 64.0 + 0.5), row + 1);`}
+}`;
+  const LIGHT_VERT = HEAD + 'void main() { vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2); gl_Position = vec4(p * 2.0 - 1.0, 0, 1); }';
+  const LIGHT_FRAG = HEAD + `
+uniform sampler2D gColor, gNormal, rows, sunMap; uniform isampler2D gPlace;
+uniform vec4 cam; uniform vec2 res; uniform bool glass;
+uniform vec3 sunU, sunV, sun; uniform vec4 sunBox;
+out vec4 result;
+float dither(ivec2 p) {
+  const int m[16] = int[](0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5);
+  return (float(m[(p.y & 3) * 4 + (p.x & 3)]) + 0.5) / 16.0;
+}
+float near(vec3 p) { return (cam.y * p.x + cam.x * p.y) * cam.w + p.z * cam.z; }
+float reach(vec3 p) {
+  p -= sunBox.xyz; vec3 s = vec3(dot(p, sunU), dot(p, sunV), -dot(p, sun)) / sunBox.w * 0.5 + 0.5;
+  if (s.x <= 0.0 || s.y <= 0.0 || s.x >= 1.0 || s.y >= 1.0) return 1.0;
+  return texelFetch(sunMap, ivec2(s.xy * float(${SHADOW})), 0).r < s.z - 0.35 / sunBox.w ? 0.0 : 1.0;
+}
+float steps(float v, float d) { return floor(v * 6.0 + 0.2 + d * 0.6) / 6.0; }   // 亮度分成幾階，才像像素圖
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy); ivec4 w = texelFetch(gPlace, px, 0); float d = dither(px);
+  if (w.a == 0) {
+    if (glass) discard;
+    float h = floor((gl_FragCoord.y / res.y) * 9.0 + d) / 9.0;
+    result = vec4(mix(vec3(0.72, 0.87, 0.88), vec3(0.42, 0.68, 0.84), h), 1); return;
+  }
+  vec4 base = texelFetch(gColor, px, 0), g = texelFetch(gNormal, px, 0), a = texelFetch(rows, ivec2(0, w.a - 1), 0), b = texelFetch(rows, ivec2(2, w.a - 1), 0), t = texelFetch(rows, ivec2(4, w.a - 1), 0);
+  base.rgb = mix(base.rgb, t.rgb, t.a);
+  vec3 p = vec3(w.xyz) / 64.0, n = normalize(g.xyz * 2.0 - 1.0);
+  float v = max(dot(n, sun), 0.0); if (v > 0.02) v = (0.45 + 0.55 * steps(v, d)) * reach(p + n);
+  vec3 c = base.rgb * (vec3(0.54, 0.57, 0.70) * (0.86 + 0.14 * n.z) * mix(0.62, 1.0, g.a) + vec3(0.62, 0.56, 0.40) * v);
+  c = mix(c, base.rgb * 1.12 + 0.08, b.z);
+  float edge = 1.0, here = near(p);                        // 物件邊緣描深色
+  for (int k = 0; k < 4; k++) {
+    ivec2 o = k == 0 ? ivec2(1, 0) : k == 1 ? ivec2(-1, 0) : k == 2 ? ivec2(0, 1) : ivec2(0, -1);
+    ivec4 q = texelFetch(gPlace, clamp(px + o, ivec2(0), ivec2(res) - 1), 0);
+    if (q.a == 0) { edge = min(edge, 0.55); continue; }
+    float behind = here - near(vec3(q.xyz) / 64.0);
+    if (q.a != w.a && behind > 1.2) edge = min(edge, 0.55); else if (behind > 7.0) edge = min(edge, 0.75);
+  }
+  if ((int(a.w) & 1) > 0 && base.a > 0.9) c *= edge;
+  result = vec4(c, glass ? b.y : 1.0);
+}`;
+
+  /* ---------- 4. 畫面 ---------- */
+  let canvas, note, gl = null, layerProg, sunProg, lightProg, rowsTex, G, mix, sunMap, last = null, scale = 4;
+  const rows = new Float32Array(MAX_ROWS * 20);
+  function program(vs, fs) {
+    const p = gl.createProgram();
+    for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+      const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(s));
+      gl.attachShader(p, s);
+    }
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
+    const u = {};
+    for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const k = gl.getActiveUniform(p, i).name; u[k] = gl.getUniformLocation(p, k); }
+    return { p, u };
+  }
+  function flat(format, w, h) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+  function stack(m, data) {
+    const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, gl.RGBA8, m.w, m.d, m.h);
+    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, 0, m.w, m.d, m.h, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.NEAREST);
+    return t;
+  }
+  function upload(m) { if (!m.data) build(m); m.tex = { color: stack(m, m.data.color), normal: stack(m, m.data.normal) }; }
+  function setup() {
+    layerProg = program(LAYER_VERT, LAYER_FRAG(false)); sunProg = program(LAYER_VERT, LAYER_FRAG(true)); lightProg = program(LIGHT_VERT, LIGHT_FRAG);
+    rowsTex = flat(gl.RGBA32F, 5, MAX_ROWS);
+    G = { fb: gl.createFramebuffer(), list: [flat(gl.RGBA8, LOW_W, LOW_H), flat(gl.RGBA8, LOW_W, LOW_H), flat(gl.RGBA16I, LOW_W, LOW_H)] };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, G.fb);
+    G.list.forEach((t, i) => gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0 + i, gl.TEXTURE_2D, t, 0));
+    const r = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, r); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, LOW_W, LOW_H);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, r);
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.COLOR_ATTACHMENT2]);
+    mix = { fb: gl.createFramebuffer(), tex: flat(gl.RGBA8, LOW_W, LOW_H) };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, mix.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, mix.tex, 0);
+    sunMap = { fb: gl.createFramebuffer(), tex: flat(gl.DEPTH_COMPONENT24, SHADOW, SHADOW) };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, sunMap.fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sunMap.tex, 0);
+    gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    for (const m of models.values()) upload(m);
+  }
+  function say(text) { note.textContent = text; note.hidden = !text; }
+  function resize() { // 先放大成整數倍，再交給瀏覽器縮到舞台大小：每個像素點一樣大，邊緣也不糊
+    const k = Math.max(2, Math.min(10, Math.ceil(canvas.clientWidth * (window.devicePixelRatio || 1) / LOW_W - .01)));
+    if (canvas.width === LOW_W * k) return;
+    scale = k; canvas.width = LOW_W * k; canvas.height = LOW_H * k;
+    if (last) draw(last);
+  }
+  function start(opts = {}) { // build.mjs 會在所有場景檔之後呼叫一次
+    const svg = document.getElementById('stage'), host = svg.parentElement;
+    canvas = document.createElement('canvas'); canvas.id = 'vx'; canvas.setAttribute('aria-hidden', 'true');
+    canvas.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;display:block';
+    note = document.createElement('p'); note.id = 'vxNote'; note.hidden = true; note.setAttribute('role', 'status');
+    note.style.cssText = 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:70%;box-sizing:border-box;margin:0;padding:.8em 1.2em;background:#232a42;color:#f3ecd8;border:3px solid #f2b84b;text-align:center;font-size:1.2rem';
+    svg.style.position = 'relative'; svg.style.zIndex = 1; host.prepend(canvas, note);
+    canvas.width = LOW_W * scale; canvas.height = LOW_H * scale;
+    gl = opts.noWebgl || /[?&]nowebgl=1\b/.test(location.search) ? null : canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, preserveDrawingBuffer: true });
+    if (!gl) { say('這個瀏覽器沒辦法畫出立體小島，請改用新版的 Chrome 或 Edge，或打開瀏覽器的「硬體加速」。'); return; }
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); say('顯示卡正在重新啟動，請等一下。'); });
+    canvas.addEventListener('webglcontextrestored', () => { setup(); say(''); if (last) draw(last); });
+    setup(); resize(); new ResizeObserver(resize).observe(canvas);
+  }
+  const flatten = (list, out = []) => { for (const o of list) if (Array.isArray(o)) flatten(o, out); else if (o) out.push(o); return out; };
+  const num = (v, d) => (v === undefined ? d : v);
+  // frame＝{ cam, objs, sun }；一次同步畫完
+  function draw(frame) {
+    last = frame;
+    if (!gl || gl.isContextLost()) return;
+    const groups = [new Map(), new Map()]; // 不透明的、半透明的
+    for (const o of flatten(frame.objs)) {
+      const m = models.get(o.m); if (!m) throw new Error(`沒有「${o.m}」這個模型`);
+      if (!m.tex) upload(m);
+      const s = num(o.s, 1), a = num(o.a, 1); if (s <= .001 || a <= .01) continue;
+      const g = groups[a < .995 ? 1 : 0]; if (!g.has(m)) g.set(m, []); g.get(m).push(o);
+    }
+    let n = 0; const calls = [];
+    groups.forEach((g, glass) => g.forEach((list, m) => {
+      let tall = 0; const first = n;
+      for (const o of list) {
+        if (n >= MAX_ROWS) throw new Error(`一個畫面最多 ${MAX_ROWS} 個物件`);
+        const s = num(o.s, 1), r = num(o.r, 0) * RAD, sz = s * num(o.sz, 1), i = n * 20, clip = o.clip && o.clip[1] - o.clip[0] < 360 ? o.clip : null;
+        tall = Math.max(tall, sz);
+        rows.set([o.x, o.y, num(o.z, 0), (m.outline ? 1 : 0) + (clip ? (clip[1] - clip[0] <= 180 ? 2 : 4) : 0), Math.cos(r), Math.sin(r), s * num(o.sx, 1), s * num(o.sy, 1), sz, num(o.a, 1), num(o.glow, 0), 0], i);
+        if (clip) rows.set([Math.cos(clip[0] * RAD), Math.sin(clip[0] * RAD), Math.cos(clip[1] * RAD), Math.sin(clip[1] * RAD)], i + 12); else rows.fill(0, i + 12, i + 16);
+        if (o.tint) rows.set([...rgb(o.tint).map((v) => v / 255), num(o.tk, 1)], i + 16); else rows.fill(0, i + 16, i + 20);
+        n++;
+      }
+      calls.push({ m, first, count: list.length, tall, glass });
+    }));
+    const l = lens(frame.cam), az = num(frame.sun, 215) * RAD, sun = [Math.sin(az) * .72, -Math.cos(az) * .72, .694], sl = Math.hypot(...sun);
+    sun.forEach((v, i) => { sun[i] = v / sl; });
+    const flatLen = Math.hypot(sun[0], sun[1]), sunU = [-sun[1] / flatLen, sun[0] / flatLen, 0], sunV = [-sun[2] * sunU[1], sun[2] * sunU[0], sun[0] * sunU[1] - sun[1] * sunU[0]];
+    const bind = (unit, kind, t, loc) => { if (!loc) return; gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(kind, t); gl.uniform1i(loc, unit); };
+    const setSun = (u) => { gl.uniform3fv(u.sunU, sunU); gl.uniform3fv(u.sunV, sunV); gl.uniform3fv(u.sun, sun); gl.uniform4f(u.sunBox, ...SHADOW_AT, SHADOW_R); };
+    const pile = ({ p, u }, c, per) => { // per：一層的高度在畫面上佔幾點，層與層之間才不會有縫
+      const { m } = c, repeat = Math.max(1, Math.ceil(per * c.tall - .001));
+      bind(1, gl.TEXTURE_2D_ARRAY, m.tex.color, u.colors); bind(2, gl.TEXTURE_2D_ARRAY, m.tex.normal, u.normals);
+      gl.uniform2f(u.dim, m.w, m.d); gl.uniform2f(u.anchor, ...m.anchor); gl.uniform1i(u.first, c.first); gl.uniform1i(u.layers, m.h); gl.uniform1i(u.repeat, repeat);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, m.h * repeat * c.count);
+    };
+    gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, rowsTex);
+    if (n) gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 5, n, gl.RGBA, gl.FLOAT, rows.subarray(0, n * 20));
+    // 影子貼圖：從太陽的方向看一次
+    gl.enable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, sunMap.fb); gl.viewport(0, 0, SHADOW, SHADOW); gl.clearBufferfv(gl.DEPTH, 0, [1]);
+    gl.useProgram(sunProg.p); bind(0, gl.TEXTURE_2D, rowsTex, sunProg.u.rows); setSun(sunProg.u); gl.uniform1i(sunProg.u.sunView, 1);
+    for (const c of calls) if (c.m.shadow) pile(sunProg, c, flatLen * SHADOW / 2 / SHADOW_R);
+    // 先畫不透明的，再把半透明的疊上去
+    for (const glass of [0, 1]) {
+      if (glass && !groups[1].size) break;
+      gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindFramebuffer(gl.FRAMEBUFFER, G.fb); gl.viewport(0, 0, LOW_W, LOW_H);
+      gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); gl.clearBufferfv(gl.COLOR, 1, [0, 0, 0, 0]); gl.clearBufferiv(gl.COLOR, 2, [0, 0, 0, 0]);
+      if (!glass) gl.clearBufferfv(gl.DEPTH, 0, [1]);
+      let { p, u } = layerProg; gl.useProgram(p); bind(0, gl.TEXTURE_2D, rowsTex, u.rows);
+      gl.uniform1i(u.sunView, 0); gl.uniform4f(u.cam, l.c, l.s, l.st, l.ct); gl.uniform3f(u.target, l.x, l.y, l.z); gl.uniform1f(u.zoom, l.zoom); gl.uniform2f(u.res, LOW_W, LOW_H);
+      for (const c of calls) if (c.glass === glass) pile(layerProg, c, l.zoom * l.ct);
+      gl.disable(gl.DEPTH_TEST); gl.bindFramebuffer(gl.FRAMEBUFFER, mix.fb);
+      ({ p, u } = lightProg); gl.useProgram(p); setSun(u); gl.uniform4f(u.cam, l.c, l.s, l.st, l.ct); gl.uniform2f(u.res, LOW_W, LOW_H); gl.uniform1i(u.glass, glass);
+      bind(0, gl.TEXTURE_2D, rowsTex, u.rows); bind(3, gl.TEXTURE_2D, G.list[0], u.gColor); bind(4, gl.TEXTURE_2D, G.list[1], u.gNormal); bind(5, gl.TEXTURE_2D, G.list[2], u.gPlace); bind(6, gl.TEXTURE_2D, sunMap.tex, u.sunMap);
+      if (glass) { gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); }
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    gl.disable(gl.BLEND);
+    // 解除貼圖綁定，下一格把同一張當成畫布時才不會互相衝突
+    for (let i = 3; i <= 6; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, null); }
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, mix.fb); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, null);
+    gl.blitFramebuffer(0, 0, LOW_W, LOW_H, 0, 0, canvas.width, canvas.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+  }
+  // 測試用：讀回 400×225 的畫面（由上往下、RGBA）；讀取會等顯示卡畫完，所以也拿來量時間
+  function grab() {
+    const raw = new Uint8Array(LOW_W * LOW_H * 4), out = new Uint8Array(raw.length);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, mix.fb); gl.readPixels(0, 0, LOW_W, LOW_H, gl.RGBA, gl.UNSIGNED_BYTE, raw);
+    for (let y = 0; y < LOW_H; y++) out.set(raw.subarray((LOW_H - 1 - y) * LOW_W * 4, (LOW_H - y) * LOW_W * 4), y * LOW_W * 4);
+    return out;
+  }
+  return { model, project, draw, start, grab, hash, pick, UNIT, LOW_W, LOW_H, get gl() { return gl; }, get models() { return [...models.keys()]; } };
+})();
+
+// ===== KIT：小島、人物、數學物件與 SVG 標籤 =====
+// 房子、樹、松樹、灌木、路燈、木桶、木箱、石頭、花、女孩的造型取自 bai-collab/pixel-island-2-5d（提交 257907c）。
+// 座標：原點是小島中央空地的正中間，z＝0 是草地表面；x 往右、y 往前（靠近觀眾）、z 往上；角度一律用「度」，從上面看逆時針為正，0 度朝右。
+const KIT = (() => {
+  const { hash, pick, model } = VX, RAD = Math.PI / 180;
+  const LEAF = ['#2f6b41', '#3b8049', '#4c9850', '#66b356'], STONE = ['#85858f', '#72727d', '#91919b'], WOOD = '#6a4530';
+
+  /* ---------- 1. 地形 ---------- */
+  const W = 124, D = 112, TOP = 7, MID = [62, 76]; // 空地正中間在地形裡的位置
+  const LOOP = { rx: 48, ry: 27 };                  // 小路是以原點為中心的橢圓；裡面約 82 × 46 的空地一定沒有東西擋住
+  // 自訂地形：makeGround('ch4.ground', { path: false, pond: false, flowers: false, paint: (x, y) => 顏色或 null })，paint 用小島座標
+  function makeGround(name, o = {}) {
+    const { path = true, pond = true, flowers = true, paint = null } = o, GRASS = ['#4c8a41', '#5a9c49', '#64a851'], SOIL = ['#6e4a32', '#7b5438', '#82593b'];
+    return model(name, W, D, TOP + 3, (x, y, z) => {
+      const X = x + .5 - MID[0], Y = y + .5 - MID[1], r = Math.hypot(X / LOOP.rx, Y / LOOP.ry);
+      const wet = pond ? ((X - 14) / 10) ** 2 + ((Y + 41) / 5.5) ** 2 : 9;
+      if (z > TOP) { // 地上的小花：只長在小路外面，不會混進要數的東西
+        if (!flowers || r < 1.24 || wet < 1.7 || hash(x, y, 9) < .975 || ((x - 61.5) / 62) ** 6 + ((y - 55.5) / 56) ** 6 > .8 || (X < -2 && Y < -30)) return null;
+        return z > TOP + 1 ? pick(['#f4d35e', '#f28482', '#ffffff', '#c9a2e8'], hash(x, y, 5)) : '#3d7d3a';
+      }
+      const edge = ((x - W / 2 + .5) / (W / 2)) ** 6 + ((y - D / 2 + .5) / (D / 2)) ** 6;
+      if (edge > 1 - (TOP - z) * .055 - (z < 3 ? hash(x >> 2, y >> 2, 0) * .3 : 0)) return null;
+      if (wet < 1 && z === TOP) return null;
+      if (wet < 1 && z === TOP - 1) return wet > .72 ? '#8fd0dc' : pick(['#3f8fbd', '#4a9fca', '#4a9fca', '#63b4d8'], hash(x >> 2, y, 3));
+      if (z < TOP) return hash(x >> 1, y >> 1, z >> 1) > .93 ? pick(STONE, hash(x, y, z)) : pick(SOIL, hash(x >> 1, y >> 1, z));
+      const own = paint && paint(X, Y); if (own) return own;
+      const wide = Math.abs(r - 1) * 30 + hash(x >> 1, y >> 1, 4) * 1.2;
+      if (path && (wide < 4 || Math.abs(X + 31.5) < 4 + hash(x, y >> 1, 4) && Y > -36 && Y < 0 && r > 1)) return pick(['#d9bd84', '#ccac70', '#d2b57a'], hash(x, y, 1));
+      if (wet < 1.35) return '#7f9b62';
+      return pick(GRASS, hash(x >> 1, y >> 1, 0) * .7 + hash(x, y, 2) * .3);
+    }, { anchor: MID, shadow: false });
+  }
+  makeGround('ground');                                                 // 小路、池塘、小花
+  makeGround('lawn', { path: false, pond: false, flowers: false });     // 整片草地
+
+  /* ---------- 2. 素材庫的東西 ---------- */
+  const WALL = ['#ead9b2', '#e4d0a4'], ROOF = ['#b5473b', '#c5543f'];
+  model('house', 46, 36, 46, (x, y, z) => {
+    const ex = x === 3 || x === 42, ey = y === 3 || y === 30, far = Math.abs(y - 16.5);
+    if (x >= 32 && x <= 36 && y >= 8 && y <= 12 && z >= 28 && z < 45) return z >= 43 ? '#5d5a66' : (z % 3 ? '#a0584a' : '#87483e');
+    if (y > 30 && z < 24) {
+      if (y <= 33 && x >= 17 && x <= 28 && z === 0) return pick(STONE, hash(x >> 1, y, 1));
+      const box = (x >= 6 && x <= 14) || (x >= 31 && x <= 39);
+      if (y === 31 && box && z === 6) return WOOD;
+      if (y === 31 && box && z === 7) return pick(['#4c9850', '#f28482', '#f4d35e', '#4c9850'], hash(x, 1, 1));
+    }
+    if (z < 24) {
+      if (x < 3 || x > 42 || y < 3 || y > 30) return null;
+      if (!ex && !ey) return z === 0 ? '#9a6b44' : null;
+      if (z < 3) return pick(STONE, hash(x >> 1, y >> 1, z));
+      if (ex && ey || z === 23) return WOOD;
+      if (y === 30 && x >= 18 && x <= 27 && z < 20) return x === 18 || x === 27 || z === 19 ? WOOD : x === 25 && z === 10 ? '#f2c14e' : (x % 3 ? '#8a5736' : '#7c4d30');
+      const win = (u, a) => u >= a && u <= a + 8 && z >= 8 && z <= 17 ? (u === a || u === a + 8 || z === 8 || z === 17 || u === a + 4 || z === 13 ? WOOD : '#8fd3ea*') : null;
+      return (y === 30 && (win(x, 6) || win(x, 31))) || (ex && win(y, 12)) || pick(WALL, hash(x >> 1, y >> 1, z >> 1));
+    }
+    const half = 18.5 - (z - 24) * .98;
+    if (half < 0 || far > half || x < 1 || x > 44) return null;
+    if (far > half - 2.6) return z % 4 === 0 ? '#8f3531' : pick(ROOF, hash(x >> 2, y > 16 ? 1 : 0, z >> 2));
+    return ex ? pick(WALL, hash(x, y >> 1, z >> 1)) : null;
+  }, { inside: (x, y, z) => x >= 3 && x <= 42 && (z < 24 ? y >= 3 && y <= 30 : Math.abs(y - 16.5) <= 18.5 - (z - 24) * .98) });
+  const BALLS = [[16, 16, 31, 10.5], [9, 18, 26, 7.5], [23, 14, 26, 7.5], [15, 24, 25, 7], [18, 8, 26, 6.5]];
+  model('tree', 33, 33, 43, (x, y, z) => {
+    const r = Math.hypot(x - 16, y - 16);
+    if (z < 22 && r < 2.6 + Math.max(0, 4 - z) * .7) return x + y & 1 ? '#6b4a31' : '#5c3e2a';
+    const n = hash(x >> 1, y >> 1, z >> 1);
+    return BALLS.some(([a, b, c, R]) => Math.hypot(x - a, y - b, z - c) < R + n * 1.8 - .9) ? pick(LEAF, (z - 18) / 25 * .75 + n * .3) : null;
+  });
+  model('pine', 23, 23, 42, (x, y, z) => {
+    const r = Math.hypot(x - 11, y - 11);
+    if (z < 8) return r < 1.8 ? '#5c3e2a' : null;
+    const step = (z - 8) % 8, R = (1 - (z - 8) / 34) * 11 * (1 - step * .075) + hash(x >> 1, y >> 1, z) - .5;
+    return r < R ? pick(['#24584a', '#2b6853', '#347a5d', '#3f8c68'], step / 8 * .7 + hash(x >> 1, y >> 1, z >> 1) * .35) : null;
+  });
+  model('bush', 13, 11, 9, (x, y, z) => { const n = hash(x, y, z); return Math.hypot((x - 6) / 6.3, (y - 5) / 5.3, (z - 2) / 6.5) + n * .12 < 1 ? (n > .94 ? '#f28482' : pick(LEAF, z / 9 * .8 + n * .25)) : null; });
+  model('lamp', 9, 9, 27, (x, y, z) => {
+    const a = Math.abs(x - 4), b = Math.abs(y - 4), m = Math.max(a, b);
+    if (z < 2) return m <= 2 ? '#4a4f63' : null;
+    if (z < 18) return m === 0 ? '#3a3f52' : null;
+    if (z === 18) return m <= 2 ? '#3a3f52*' : null;
+    if (z < 24) return a === 2 && b === 2 ? '#3a3f52*' : m <= 2 ? '#ffe9a8*' : null;
+    return m <= 3 - (z - 24) ? '#3a3f52' : null;
+  });
+  model('barrel', 9, 9, 12, (x, y, z) => Math.hypot(x - 4, y - 4) < (z > 2 && z < 9 ? 4.4 : 3.8) ? (z === 2 || z === 9 ? '#4a4f63' : z === 11 ? '#8f6540' : (x + y) % 3 ? '#8a5736' : '#7a4a2d') : null);
+  model('crate', 10, 10, 10, (x, y, z) => { const e = [x, y, z].filter((v) => v === 0 || v === 9).length; return e > 1 ? WOOD : e === 1 && (x === z || y === z || x === y) ? '#8a5f3a' : '#b0834f'; });
+  model('rock', 11, 9, 6, (x, y, z) => Math.hypot((x - 5) / 5.4, (y - 4) / 4.2, z / 5) + hash(x >> 1, y >> 1, z >> 1) * .2 < 1 ? pick(STONE, z / 5 * .6 + hash(x, y, z) * .4) : null);
+  // 一朵花（5×5×7）：flower.red／yellow／white／purple
+  for (const [k, c] of [['red', '#f28482'], ['yellow', '#f4d35e'], ['white', '#ffffff'], ['purple', '#c9a2e8']])
+    model('flower.' + k, 5, 5, 7, (x, y, z) => { const a = Math.abs(x - 2), b = Math.abs(y - 2); return z < 4 ? (a + b === 0 || z === 1 && b === 0 && a === 1 ? '#3d7d3a' : null) : z === 4 ? (a + b <= 2 && !(a === 2 || b === 2) || a + b === 2 && a * b === 0 ? c : null) : z === 5 && a + b === 0 ? '#e0a83a' : null; });
+
+  /* ---------- 3. 女孩（造型與頭身比照素材庫，不改） ---------- */
+  const HAIR = '#2b2536', HAIR_L = '#3b3349', SKIN = '#f6cdb4', SKIN_D = '#e6b297';
+  function body(x, y, z, s, c, cheer) { // s、c：走路擺動；站著是 0、0；cheer：雙手舉高（手臂一樣長）
+    const X = x - 8.5, Y = y - 8.5, up = Math.abs(c) > .7 ? 1 : 0;
+    for (const [side, q] of [[-2, 1], [2, -1]]) {
+      const lift = Math.round(Math.max(0, c * q) * 2.2), k = (7 - z) / 7, mid = s * q * 3.6 * k - lift * .5 * k;
+      if (z >= lift && z <= 7 && Math.abs(X - side) < 1.1 && Y > mid - 1.3 && Y < mid + (z === lift ? 2.7 : 1.3)) return z === lift ? SKIN_D : SKIN;
+    }
+    const Z = z - up;
+    for (const [side, q] of [[-4, 1], [4, -1]]) {
+      if (cheer) { if (Z >= 13 && Z <= 19 && Math.abs(X - side * (Z === 13 ? 1 : Z < 16 ? 1.25 : 1.5)) < .8 && Math.abs(Y) < 1.1) return Z <= 15 ? '#f7f2e6' : SKIN; continue; }
+      const mid = -s * q * 3.2 * (14 - Z) / 6;
+      if (Z >= 8 && Z <= 14 && Math.abs(X - side) < .6 && Math.abs(Y - mid) < 1.1) return Z >= 12 ? '#f7f2e6' : Z === 9 ? '#ffffff' : SKIN;
+    }
+    if (Z >= 5 && Z <= 9) {
+      const r = 5.4 - (Z - 5) * .45;
+      if (Math.hypot(X / r, Y / (r * .86)) <= 1) return Z === 9 ? '#232b52' : Math.floor((Math.atan2(Y, X) / Math.PI + 1) * 7) % 2 ? '#2f3d7a' : '#43549c';
+    }
+    if (Z >= 10 && Z <= 14 && Math.hypot(X / 3.6, Y / 2.7) <= 1) return Y > 1 && Math.abs(X) < 1 && Z >= 11 ? '#2f3d7a' : Z === 14 ? '#e4dccb' : '#f7f2e6';
+    const ball = (v) => Math.hypot(X / 4.5, v / 4.3, (Z - 19.5) / 4.8 * (v > .6 && Z < 20 ? .45 : 1)), turn = Math.floor((Math.atan2(Y, X) / Math.PI + 1) * 9);
+    const lock = turn % 3 === 0 ? HAIR_L : HAIR, r = [3.9, 4.4, 4.7, 4.7, 4.7, 4.6][Z - 14];
+    if (Z >= 14 && Z < 20 && (Y < .6 || Math.abs(X) > 3.1 && Y < 2.1) && Math.hypot(X / r, Y / (r * .95)) <= 1 && !(Z === 14 && turn % 2)) return lock;
+    if (ball(Y) > 1) return null;
+    const face = Y > .6 && Z >= 15 && Math.abs(X) < 3.6 && (Z < 20 || Z === 20 && x % 3 === 0);
+    if (!face) return Z >= 21 && Z <= 22 && ball(Y) > .72 && turn % 5 !== 1 ? '#6a5d80' : Z >= 23 ? HAIR_L : lock;
+    if (ball(Y + 1) > 1) {
+      if (Math.abs(X) === 1.5 && (Z === 17 || Z === 18)) return '#2a1c20';
+      if (Math.abs(X) === 2.5 && Z === 16) return '#f09c8c';
+    }
+    return SKIN;
+  }
+  const GIRL = [18, 18, 26], AT = { anchor: [9, 9] };
+  for (let k = 0; k < 8; k++) model('girl.' + k, ...GIRL, (x, y, z) => body(x, y, z, Math.sin(k / 4 * Math.PI), Math.cos(k / 4 * Math.PI)), AT);
+  model('girl.stand', ...GIRL, (x, y, z) => body(x, y, z, 0, 0), AT);
+  model('girl.cheer', ...GIRL, (x, y, z) => body(x, y, z, 0, 0, true), AT);
+  // 站著的女孩；face 是臉朝的方向（度，-90 ＝面向觀眾，0 ＝朝右，180 ＝朝左）
+  const girl = (x, y, face = -90, o = {}) => ({ m: 'girl.' + (o.pose || 'stand'), x, y, z: o.z || 0, r: face + 90 });
+  // 沿著一串點走路；k 是 0～1 的進度，走到底自動站好。步伐由走過的距離決定，腳不會滑。endFace：走到後臉轉向哪裡
+  function girlWalk(points, k, o = {}) {
+    const len = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1])), all = len.reduce((a, b) => a + b, 0);
+    k = Math.max(0, Math.min(1, k));
+    let go = all * k, i = 0; while (i < len.length - 1 && go > len[i]) go -= len[i++];
+    const [ax, ay] = points[i], [bx, by] = points[i + 1], f = len[i] ? go / len[i] : 0, x = ax + (bx - ax) * f, y = ay + (by - ay) * f;
+    const way = Math.atan2(-(by - ay), bx - ax) / RAD;
+    if (k <= 0) return girl(x, y, o.startFace ?? way, o);
+    if (k >= 1) return girl(x, y, o.endFace ?? way, o);
+    return { m: 'girl.' + Math.floor(all * k / 14 * 8) % 8, x, y, z: o.z || 0, r: way + 90 };
+  }
+  // 小路上的八個站點：每一關從 spot(關) 出發，結尾走到 spot(關＋1)；n 可以是小數
+  const spot = (n) => { const a = (150 - n * 45) * RAD; return [Math.cos(a) * LOOP.rx, -Math.sin(a) * LOOP.ry]; };
+  const spotWay = (a, b) => Array.from({ length: 13 }, (_, i) => spot(a + (b - a) * i / 12));
+
+  /* ---------- 4. 小島布置 ---------- */
+  // 一般情況用 isle()；每一項可給 0～1 當大小（0 ＝不要），用來慢慢長出來或收起來。ground 給模型名稱
+  const DECOR = {
+    house: [['house', -31, -50]], trees: [['tree', 43, -45, 0], ['pine', 5, -61, 0], ['pine', 23, -62, 40, .84]],
+    props: [['lamp', -54, -26], ['barrel', -2, -47], ['crate', -1, -36], ['bush', 53, 24], ['bush', 55, -22, 60], ['rock', -50, 26], ['rock', 24, -36, 20]],
+  };
+  function isle(o = {}) {
+    const out = [{ m: o.ground || 'ground', x: 0, y: 0, z: -8 }];
+    for (const k in DECOR) { const s = o[k] ?? 1; if (s > 0) for (const [m, x, y, r = 0, size = 1] of DECOR[k]) out.push({ m, x, y, r, s: s * size }); }
+    return out;
+  }
+
+  /* ---------- 5. 鏡頭 ---------- */
+  const HOME = { turn: 28, tilt: 40, x: 0, y: -17, z: 10, zoom: 1.75 }; // 每一關的第一格與最後一格都用這個
+  const top = (x = 0, y = 0, zoom = 4.2, tilt = 78) => ({ turn: 0, tilt, x, y, z: 0, zoom }); // 看清楚數量與角度用
+  function camMix(a, b, k) { const m = (p) => a[p] + (b[p] - a[p]) * k; return { turn: m('turn'), tilt: m('tilt'), x: m('x'), y: m('y'), z: m('z'), zoom: a.zoom * Math.pow(b.zoom / a.zoom, k) }; }
+  // 每一關的起點與終點畫面：n 是站點編號
+  const home = (n) => ({ cam: HOME, objs: [isle(), girl(...spot(n), -118)] });
+
+  /* ---------- 6. 數學物件產生器 ---------- */
+  const shade = (c, k) => '#' + [1, 3, 5].map((i) => Math.max(0, Math.min(255, Math.round(parseInt(c.slice(i, i + 2), 16) * k))).toString(16).padStart(2, '0')).join('');
+  const speck = (c, x, y, z) => shade(c, .96 + hash(x >> 1, y >> 1, z >> 1) * .08);
+  // 方塊：邊緣深一點，疊在一起也數得清楚。edge: false ＝不描邊框
+  const makeBox = (name, w, d, h, color, o = {}) => model(name, w, d, h, (x, y, z) => {
+    const n = (x === 0 || x === w - 1) + (y === 0 || y === d - 1) + (h > 1 && (z === 0 || z === h - 1));
+    return o.edge !== false && (n > 1 || h <= 2 && n > 0 && (x === 0 || x === w - 1 || y === 0 || y === d - 1)) ? shade(color, .72) : speck(color, x, y, z);
+  }, o);
+  // 圓片（硬幣、披薩底）；rim：外圈顏色；face(dx, dy, r)：上面的圖案
+  const makeDisc = (name, R, h, color, o = {}) => model(name, R * 2, R * 2, h, (x, y, z) => {
+    const dx = x + .5 - R, dy = y + .5 - R, r = Math.hypot(dx, dy); if (r > R) return null;
+    return (z === h - 1 && o.face && o.face(dx, dy, r)) || (r > R - (o.rimW || 1.2) ? o.rim || shade(color, .75) : speck(color, x, y, z));
+  }, o);
+  // 棍子：從基準點往 +x 伸出去，用 sx 改長度、r 改方向
+  const makeRod = (name, len, wide, h, color, o = {}) => model(name, len, wide, h, (x, y, z) => (x === 0 || x === len - 1 ? shade(color, .7) : speck(color, x, y, z)), { anchor: [0, wide / 2], ...o });
+  makeBox('cube.white', 8, 8, 6, '#f3ecd8'); makeBox('cube.yellow', 8, 8, 6, '#f2b84b'); makeBox('cube.blue', 8, 8, 6, '#5b8fd6'); makeBox('cube.red', 8, 8, 6, '#d9604c');
+  makeBox('tile.soil', 8, 8, 1, '#8a5f3f'); makeBox('tile.grass', 8, 8, 2, '#7cc45c'); makeBox('tile.stone', 8, 8, 1, '#a9a9b3');
+  makeDisc('coin.silver', 5, 2, '#c9ced8', { rim: '#8b92a3' }); makeDisc('coin.gold', 6, 2, '#f2c14e', { rim: '#b98528' });
+  makeRod('stick', 40, 4, 3, '#a8713f');
+  model('sign', 15, 3, 16, (x, y, z) => z < 6 ? (Math.abs(x - 7) < 1.5 && y > 0 ? WOOD : null) : y === 0 ? null : x === 0 || x === 14 || z === 6 || z === 15 ? WOOD : y === 2 ? speck('#c79a62', x, 0, z) : '#9a7042');
+
+  /* ---------- 7. 扇子與披薩 ---------- */
+  // 扇子紙：半徑 40 的圓環，用 clip 剪出每一摺
+  for (const [k, c, deep, dots] of [['blue', '#5b8fd6', '#33549c', '#e8f0fb'], ['orange', '#f0935a', '#b3502f', '#fdeed2']])
+    model('fan.' + k, 80, 80, 1, (x, y) => { const r = Math.hypot(x - 39.5, y - 39.5); return r > 40 || r < 15.5 ? null : r > 37.6 || r < 17 ? deep : r > 31 && r < 33.4 ? dots : c; });
+  makeRod('fan.rib', 40, 2, 1, '#e3c08a', { outline: false }); makeRod('fan.edge', 40, 3, 2, '#8a5736'); makeDisc('fan.pin', 4, 4, '#f2c14e', { rim: '#8a5f1e', rimW: 1.6 });
+  // 平放的扇子：(x, y) 是尖尖的地方；dir 是扇子朝哪裡（度）；open 是張開幾度；len 是邊長（格）。兩條邊剛好在 dir±open/2
+  function fan({ x, y, z = 0, dir = 90, open, len, color = 'blue', folds = 8, a = 1, s = 1 }) {
+    const from = dir - open / 2, step = open / folds, out = [], L = len * s, base = { x, y, a };
+    if (L < 1) return [];
+    for (let i = 0; i < folds; i++) if (step > .05) out.push({ ...base, m: 'fan.' + color, z: z + .6 + (i % 2) * .5, s: L / 40, sz: 40 / L * .8, clip: [from + i * step, from + (i + 1) * step], tint: '#1a2036', tk: i % 2 ? .16 : 0 });
+    for (let i = 1; i < folds; i++) out.push({ ...base, m: 'fan.rib', z: z + 1, r: from + i * step, sx: L * .96 / 40, sy: .7, sz: .5 });
+    for (const r of [from, from + open]) out.push({ ...base, m: 'fan.edge', z: z + .3, r, sx: L / 40, sy: .8, sz: 1.2 });
+    out.push({ ...base, m: 'fan.pin', z, s: .5 * Math.min(1, s) });
+    return out;
+  }
+  // 披薩：半徑 24 的圓片，用 clip 切片
+  model('pizza', 48, 48, 4, (x, y, z) => {
+    const dx = x + .5 - 24, dy = y + .5 - 24, r = Math.hypot(dx, dy); if (r > 24) return null;
+    if (r > 20.8) return z > 0 ? pick(['#c98a45', '#d79a53', '#bf7d3b'], hash(x >> 1, y >> 1, 7)) : '#a96d33';
+    if (z === 3) return null; if (z < 2) return '#e0b06a';
+    for (let i = 0; i < 6; i++) for (const [d, off, R] of [[14, 30, 3.1], [8.6, 13, 1.7], [17, 9, 1.5]]) {
+      const a = (i * 60 + off) * RAD, q = Math.hypot(dx - Math.cos(a) * d, dy + Math.sin(a) * d);
+      if (q < R) return R > 3 ? (q > 2.2 ? '#a83a2c' : '#cf5340') : d < 10 ? '#5c9a48' : '#f5efdc';
+    }
+    return pick(['#f4c95d', '#f7d374', '#eebd4b'], hash(x >> 1, y >> 1, 3));
+  });
+  // 一片披薩：(x, y) 是尖角；dir 是這一片朝哪裡；每片 360/n 度；R 是半徑
+  const slice = ({ x, y, z = 0, dir = 90, n = 6, R = 24, i = 0, ...o }) => { const w = 360 / n, mid = (i + .5) * w; return { m: 'pizza', x, y, z, r: dir - mid, s: R / 24, sz: 24 / R, clip: [i * w, (i + 1) * w], ...o }; };
+  // 整個披薩切成 n 片；gap 是每片往外推多少格；skip 是拿走的那一片（片 i 朝 (i＋0.5)×360/n＋turn 度）
+  const pizza = ({ x, y, z = 0, n = 6, R = 24, gap = 0, skip = -1, turn = 0, s = 1, ...o }) => Array.from({ length: n }, (_, i) => { const dir = (i + .5) * 360 / n + turn, a = dir * RAD; return i === skip || s <= 0 ? null : slice({ x: x + Math.cos(a) * gap, y: y - Math.sin(a) * gap, z, dir, n, R: R * s, i, ...o }); });
+
+  /* ---------- 8. SVG 標籤：全部回傳字串 ---------- */
+  const INK = '#f3ecd8', PLATE = '#1a2036', YELLOW = '#ffd25e', BLUE = '#8cc8ff', ORANGE = '#ffb07a', GREEN = '#a6e67f', RED = '#ff8f7d';
+  const wide = (s, size) => [...String(s)].reduce((n, ch) => n + (/[\x20-\x7e]/.test(ch) ? (/[ .,:]/.test(ch) ? .3 : .58) : 1), 0) * size;
+  // 深色底板上的字，(x, y) 是底板正中間；o：size、color、op、bold、stroke（底板框線）
+  function plate(x, y, s, o = {}) {
+    const { size = 34, color = INK, op = 1, bold = true, stroke = 'none' } = o; if (op <= .01) return '';
+    const w = wide(s, size) + size * 1.1, h = size * 1.6;
+    return `<g opacity="${op.toFixed(3)}"><rect x="${(x - w / 2).toFixed(1)}" y="${(y - h / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" rx="10" fill="${PLATE}" fill-opacity=".9" stroke="${stroke}" stroke-width="4"/>${txt(x.toFixed(1), (y + size * .36).toFixed(1), s, { a: 'middle', c: 't-body', s: size, w: bold, f: color })}</g>`;
+  }
+  // 沒有底板、用深色描邊的字
+  const word = (x, y, s, o = {}) => (o.op ?? 1) <= .01 ? '' : `<g paint-order="stroke" stroke="${PLATE}" stroke-width="${(o.size || 48) * .2}" stroke-linejoin="round" style="paint-order:stroke">${txt(x.toFixed(1), (y + (o.size || 48) * .36).toFixed(1), s, { a: 'middle', c: 't-body', s: o.size || 48, w: o.bold ?? true, f: o.color || INK, o: o.op ?? 1 })}</g>`;
+  const pathOf = (pts, close) => 'M' + pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L') + (close ? 'Z' : '');
+  // 貼在地上的線：pts 是小島座標 [[x, y, z]…]；深色描邊讓它在草地上也看得清楚
+  function line(cam, pts, o = {}) {
+    const { color = YELLOW, w = 9, op = 1, close = false, fill = 'none', dash = '' } = o; if (op <= .01 || pts.length < 2) return '';
+    const d = pathOf(pts.map((p) => VX.project(cam, p[0], p[1], p[2] || 0)), close);
+    return `<g opacity="${op.toFixed(3)}" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${PLATE}" stroke-width="${w + 8}"${dash ? ` stroke-dasharray="${dash}"` : ''}/><path d="${d}" fill="${fill}" stroke="${color}" stroke-width="${w}"${dash ? ` stroke-dasharray="${dash}"` : ''}/></g>`;
+  }
+  const polar = (x, y, r, deg, z = 0) => [x + Math.cos(deg * RAD) * r, y - Math.sin(deg * RAD) * r, z];
+  // 角弧：頂點 (x, y)、半徑 r（格）、從 a0 度到 a1 度；和 3D 物件用同一個投影，所以一定對得上
+  const arc = (cam, x, y, r, a0, a1, o = {}) => a1 - a0 < .5 ? '' : line(cam, Array.from({ length: 25 }, (_, i) => polar(x, y, r, a0 + (a1 - a0) * i / 24, o.z || 0)), o);
+  // 扇形色塊（強調「多出來的部分」）
+  function sector(cam, x, y, r0, r1, a0, a1, o = {}) {
+    if (a1 - a0 < .5 || (o.op ?? 1) <= .01) return '';
+    const run = (r, a, b) => Array.from({ length: 13 }, (_, i) => VX.project(cam, ...polar(x, y, r, a + (b - a) * i / 12, o.z || 0)));
+    return `<path d="${pathOf([...run(r0, a0, a1), ...run(r1, a1, a0)], true)}" fill="${o.color || YELLOW}" opacity="${o.op ?? 1}"/>`;
+  }
+  // 把疊高 dz 的東西往前挪一點點，從畫面上看才會剛好對齊（只在 turn＝0 時用）
+  const nudge = (cam, dz) => dz / Math.tan(cam.tilt * RAD);
+
+  /* ---------- 9. 播放一段：build.mjs 產生的 sN(u) 會呼叫 ---------- */
+  function play(i, scene, u) {
+    const s = SEGS[i], f = scene(u, s.len); // 場景回傳 { cam, objs, svg, sun }
+    VX.draw(f);
+    const name = `${s.grp}｜${s.name}`, size = 30, w = wide(name, size) + 44;
+    return `<rect x="60" y="56" width="${w.toFixed(1)}" height="54" rx="8" fill="#6a4530" stroke="#2b1c14" stroke-width="4"/>${txt(82, 94, name, { c: 't-body', s: size, w: 1, f: '#ffeecb' })}${f.svg || ''}`;
+  }
+  return { isle, girl, girlWalk, spot, spotWay, home, HOME, top, camMix, makeGround, makeBox, makeDisc, makeRod, model, shade, fan, pizza, slice, plate, word, line, arc, sector, polar, nudge, play, LOOP, INK, PLATE, YELLOW, BLUE, ORANGE, GREEN, RED };
+})();
+
+// ----- 第 20 關：20 平分以後變多少 -----
+const CH20 = (() => {
+// 第 20 關 平分以後變多少。事實 M5：5/6 條平分成 3 份，每一格切成 3 小格，整條 18 小格，一份 5 小格，是 5/18 條；M6：15/18 條和 5/6 條一樣多，等於沒有分。
+// 位置直接用舞台座標（1600×900）算，再換回小島的格子；整條的每一格下面都有淡色空框，數量由畫面上的格子數出來。labs/lab20.js 用同一份，放在 KIT.ch20。
+KIT.ch20 = (() => {
+  const TILT = 62, RAD = Math.PI / 180, ST = Math.sin(TILT * RAD), PX = 16, TOP = 1, THICK = 1.3, X0 = 224, WIDE = 1152; // 整條巧克力永遠從 X0 開始、寬 WIDE
+  const VIEW = { turn: 0, tilt: TILT, x: 0, y: 0, z: TOP, zoom: PX / 4 }, COLORS = ['#f2a13c', '#6fb05c', '#5a97e0', '#c07ad0'];
+  // 每一種大小的格子各做一個模型，一點剛好是畫面的一個像素點，邊線才不會斷；整條高 240
+  const dots = (W, H) => [Math.round(W / 4), Math.round(H / 4)];
+  for (let den = 2; den <= 8; den++) for (let rows = 1; rows <= 4; rows++) {
+    const [w, d] = dots(WIDE / den, 240 / rows), edge = (x, y) => Math.min(x, y, w - 1 - x, d - 1 - y);
+    VX.model(`ch20.choc${w}x${d}`, w, d, 3, (x, y, z) => { const e = edge(x, y); return e === 0 ? '#452414' : z === 2 && (e === 1 || e === 2) ? '#93603b' : z === 2 && e === 4 ? '#6b3c22' : '#7a4728'; }, { outline: false });
+    VX.model(`ch20.none${w}x${d}`, w, d, 1, (x, y) => (edge(x, y) === 0 ? '#a8956c' : '#eadfc6'), { outline: false, shadow: false });
+  }
+  VX.model('ch20.tray', 160, 100, 1, (x, y) => { const e = Math.min(x, y, 159 - x, 99 - y); return e < 2 ? '#a9875a' : e < 4 ? '#c9a878' : '#faf5e8'; }, { outline: false });
+  const flat = (X, Y, z = TOP) => [(X - 800) / PX, (Y - 450) / PX / ST + (z - TOP) / Math.tan(TILT * RAD)]; // 讓這一點在 VIEW 裡剛好落在 (X, Y)
+  const at = (cam, X, Y) => VX.project(cam, ...flat(X, Y), TOP);
+  const tray = (Y0, Y1, s = 1) => { const [x, y] = flat(800, (Y0 + Y1) / 2); return s > 0 && { m: 'ch20.tray', x, y, s, sx: (WIDE + 76) / PX / 160, sy: (Y1 - Y0) / PX / ST / 100, sz: TOP * .9 }; };
+  // 一格：左上角 (X, Y)、寬 W、高 H；lift 是離盤子多高
+  function block(m, X, Y, W, H, { lift = 0, thick = m === 'ch20.choc' ? THICK : .1, s = 1, ...o } = {}) { const z = TOP + lift, [x, y] = flat(X + W / 2, Y + H / 2, z + thick), [w, d] = dots(W, H); return { m: `${m}${w}x${d}`, x, y, z, s, sx: W / PX / w, sy: H / PX / ST / d, sz: thick / (m === 'ch20.choc' ? 3 : 1), ...o }; }
+  // 整條直的分成 den 格，每格再橫切成 rows 小格；c 是第幾直行（左邊開始），r 是第幾橫排（最下面是 0）
+  const cells = (den, rows, Y, H) => Array.from({ length: den * rows }, (_, i) => { const c = Math.floor(i / rows), r = i % rows, W = WIDE / den, h = H / rows; return { c, r, X: X0 + c * W, Y: Y + (rows - 1 - r) * h, W, H: h }; });
+  const none = (list, o = {}) => list.map((q) => block('ch20.none', q.X, q.Y, q.W, q.H, { unit: 'none', ...o }));
+  const choc = (q, o = {}) => block('ch20.choc', q.X, q.Y, q.W, q.H, { unit: 'choc', c: q.c, r: q.r, ...o });
+  const path = (cam, pts, o) => KIT.line(cam, pts.map(([X, Y]) => [...flat(X, Y), TOP]), o);
+  const frame = (cam, Y, H, o = {}) => path(cam, [[X0, Y], [X0 + WIDE, Y], [X0 + WIDE, Y + H], [X0, Y + H]], { close: true, w: 6, color: KIT.YELLOW, ...o }); // 整條的外框
+  const cuts = (cam, rows, Y, H, k, o = {}) => (k <= 0 ? '' : Array.from({ length: rows - 1 }, (_, i) => path(cam, [[X0 - 26, Y + H * (i + 1) / rows], [X0 - 26 + (WIDE + 52) * k, Y + H * (i + 1) / rows]], { w: 5, color: KIT.INK, ...o })).join('')); // 切線：從左切到右，延長到整條
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a), least = (a, b) => { const g = gcd(a, b); return g > 1 ? `${a / g}/${b / g}` : ''; }; // 能約分才有第二個寫法
+  return { VIEW, X0, WIDE, COLORS, flat, at, tray, block, cells, none, choc, path, frame, cuts, gcd, least };
+})();
+
+const K = KIT.ch20, DEN = 6, NUM = 5, SH = 3, HH = 240, YA = 160, YB = 500, HER = [44, 12], ONE = K.cells(DEN, 1, YA, HH), CUT = K.cells(DEN, SH, YA, HH), OUT = 520 - (YA + HH * (SH - 1) / SH), VIEW = K.VIEW;
+const TOTAL = CUT.length, HAVE = CUT.filter((q) => q.c < NUM), MINE = HAVE.filter((q) => q.r === 0), F0 = `${NUM}/${DEN}`, F1 = `${MINE.length}/${TOTAL}`, FX = `${HAVE.length}/${TOTAL}`;
+const go = (u, a, b) => ease(P(u, a, b)), low = (t, op, color = KIT.INK, size = 48, o = {}) => KIT.plate(800, 846, t, { op, color, size, ...o }), up = (t, op, color = KIT.INK) => KIT.plate(960, 104, t, { op, color, size: 46 });
+const seg = (x, y, q, dx, dy) => q <= 0 ? '' : ['#1a2036', '#ff5a48'].map((c, i) => `<path d="M${x.toFixed(1)} ${y}l${(dx * q).toFixed(1)} ${(dy * q).toFixed(1)}" stroke="${c}" stroke-width="${i ? 14 : 24}" stroke-linecap="round" fill="none"/>`).join('');
+const cross = (x, y, r, k, op) => op <= .01 ? '' : `<g opacity="${op.toFixed(3)}">${seg(x - r, y - r, P(k, 0, .5), 2 * r, 2 * r) + seg(x + r, y - r, P(k, .5, 1), -2 * r, 2 * r)}</g>`;
+const num = (q, n, op, dy = 0, color = KIT.INK) => KIT.word(q.X + q.W / 2, q.Y + q.H / 2 + dy, n, { size: 44, op, color });
+const tray = (s = 1) => K.tray(130, 780, s), her = () => KIT.girl(...HER, -150);
+// 切好的巧克力：tk 是每一份染色多少，out 是第 1 份拿出來多少
+const pieces = (tk, out, s = 1) => HAVE.map((q) => K.choc({ ...q, Y: q.Y + (q.r ? 0 : OUT * out) }, { tint: K.COLORS[q.r], tk: .62 * tk(q.r), lift: q.r ? 0 : Math.sin(out * Math.PI) * 3, out: !q.r && out >= 1, s }));
+
+// 猜一猜：一整條分 6 格，拿走 1 格，剩 5/6 條
+function s1(u) {
+  const cam = KIT.camMix(KIT.HOME, VIEW, go(u, .8, 2.7)), s = go(u, 1.8, 2.6), away = go(u, 4, 4.9), ask = go(u, 6.6, 7.1);
+  return { cam, objs: [KIT.isle({ props: 1 - go(u, .8, 1.8) }), KIT.girlWalk([KIT.spot(2), [43, -10], HER], P(u, .3, 2.4), { startFace: -118, endFace: -150 }), tray(go(u, 1.3, 2.1)), s > 0 && [K.none(ONE, { s }), ONE.map((q) => (q.c < NUM ? K.choc(q, { s }) : away < 1 && K.choc({ ...q, Y: q.Y - 90 * away }, { s, lift: away * 5, a: 1 - away })))]],
+    svg: K.frame(cam, YA, HH, { op: go(u, 2.8, 3.2) }) + KIT.plate(800, 460, '一整條，分成一樣大的 6 格', { op: go(u, 2.8, 3.2) * (1 - go(u, 4.7, 5)), size: 46 }) + KIT.plate(800, 460, `還有 ${F0} 條`, { op: go(u, 5.1, 5.5), size: 52, color: KIT.YELLOW }) + low(`平分成 ${SH} 份，一份是幾分之幾條？`, ask, KIT.YELLOW, 52) };
+}
+
+// 動手看：每一格切成 3 小格 → 整條數出 18 小格 → 分成 3 份 → 拿一份出來數
+function s2(u) {
+  const cut = go(u, .9, 2.4), small = cut >= 1, share = (r) => go(u, 6.6 + r * .4, 7 + r * .4), out = go(u, 8.7, 9.8), cnt = (i) => go(u, 2.9 + i * .13, 3.1 + i * .13) * (1 - go(u, 6.2, 6.5)), fin = go(u, 11.3, 11.7); let n = 0;
+  const order = [...CUT].sort((a, b) => b.r - a.r || a.c - b.c);
+  return { cam: VIEW, objs: [KIT.isle({ props: 0 }), her(), tray(), small ? [K.none(CUT), pieces(share, out)] : [K.none(ONE), ONE.filter((q) => q.c < NUM).map((q) => K.choc(q))]],
+    svg: K.frame(VIEW, YA, HH) + K.cuts(VIEW, SH, YA, HH, cut, { op: 1 - go(u, 2.6, 2.9) }) + order.map((q) => num(q, ++n, cnt(n))).join('') + MINE.map((q, i) => num(q, i + 1, go(u, 10 + i * .2, 10.2 + i * .2), OUT, KIT.YELLOW)).join('') +
+      low(`每一格切成 ${SH} 小格`, go(u, .7, 1.1) * (1 - go(u, 2.6, 2.9))) + up(`整條 ${TOTAL} 小格`, go(u, 5.4, 5.8), KIT.YELLOW) + low(`分成 ${SH} 份`, go(u, 6.5, 6.9) * (1 - go(u, 8.3, 8.6))) + low('拿一份出來', go(u, 8.7, 9.1) * (1 - go(u, 10.9, 11.2))) + low(`一份 ${MINE.length} 小格，是 ${F1} 條`, fin, KIT.YELLOW, 52) };
+}
+
+// 哪裡想錯：15/18 條和 5/6 條一樣多，等於沒有分
+function s3(u) {
+  const back = go(u, .3, 1.1) * (1 - go(u, 7.4, 8.3)), other = go(u, 2.2, 2.8) * (1 - go(u, 6.6, 7.1)), bad = go(u, 1.2, 1.6) * (1 - go(u, 6.6, 6.9)), same = go(u, 3.6, 4) * (1 - go(u, 6.6, 6.9)), fix = go(u, 8.5, 8.9), X = K.X0 + K.WIDE * NUM / DEN, b = K.cells(DEN, 1, YB, HH);
+  return { cam: VIEW, objs: [KIT.isle({ props: 0 }), her(), tray(), K.none(CUT), pieces(() => 1 - back, 1 - back), other > 0 && [K.none(b, { s: other }), b.filter((q) => q.c < NUM).map((q) => K.choc(q, { s: other }))]],
+    svg: K.frame(VIEW, YA, HH) + K.frame(VIEW, YB, HH, { op: other >= 1 ? 1 : 0 }) + up(`一份是 ${FX} 條？`, bad, KIT.RED) + cross(1250, 104, 26, P(u, 5, 5.6), bad) + KIT.plate(800, 450, `${F0} 條`, { op: other >= 1 ? same : 0, size: 42 }) + K.path(VIEW, [[X, YA - 22], [X, YB + HH + 22]], { op: same, color: KIT.RED, w: 7, dash: '4 20' }) + low('一樣多，等於沒有分', same, KIT.RED) +
+      MINE.map((q, i) => num(q, i + 1, fix, OUT, KIT.YELLOW)).join('') + up(`整條 ${TOTAL} 小格`, fix, KIT.YELLOW) + low(`分成 ${SH} 份，一份是 ${F1} 條`, fix, KIT.YELLOW, 52) };
+}
+
+// 記住這句：先看整條幾小格，再看一份幾小格，然後收起來
+function s4(u) {
+  const cam = KIT.camMix(VIEW, KIT.HOME, go(u, 5.4, 6.9)), o = 1 - go(u, 4.7, 5), s = 1 - go(u, 5, 5.7), a = go(u, .4, .8) * o, b = go(u, 2.2, 2.6) * o;
+  return { cam, objs: [KIT.isle({ props: go(u, 5.9, 6.7) }), KIT.girlWalk([HER, KIT.spot(3)], P(u, 5.6, 7), { startFace: -150, endFace: -118 }), tray(s), s > 0 && [K.none(CUT, { s }), pieces(() => 1, 1, s)]],
+    svg: o > 0 ? K.frame(VIEW, YA, HH, { op: o }) + up(`整條 ${TOTAL} 小格`, a, KIT.YELLOW) + MINE.map((q, i) => num(q, i + 1, b, OUT, KIT.YELLOW)).join('') + low('先看整條切成幾小格', a * (1 - go(u, 1.9, 2.2))) + low(`再看一份有幾小格：${F1} 條`, b, KIT.YELLOW) : KIT.plate(440, 790, '先看整條，再看一份', { op: go(u, 7.3, 7.7), size: 46, color: KIT.YELLOW }) };
+}
+
+return [s1, s2, s3, s4];
+})();
+function s1(u) { return KIT.play(0, CH20[0], u); }
+function s2(u) { return KIT.play(1, CH20[1], u); }
+function s3(u) { return KIT.play(2, CH20[2], u); }
+function s4(u) { return KIT.play(3, CH20[3], u); }
+VX.start();
+
+const SEGS = [
+  { len: 10, grp: "20 平分以後變多少", name: "猜一猜", scene: s1,
+    cap: "有 5/6 條巧克力，平分成 3 份。一份是<b>幾分之幾條</b>？" },
+  { len: 14, grp: "20 平分以後變多少", name: "動手看", scene: s2,
+    cap: "每一格再切成 3 小格，整條就是 18 小格。一份有 5 小格，是 <b>5/18 條</b>。" },
+  { len: 11, grp: "20 平分以後變多少", name: "哪裡想錯", scene: s3,
+    cap: "寫 15/18 條？那和 5/6 條<b>一樣多</b>，等於沒有分。" },
+  { len: 9, grp: "20 平分以後變多少", name: "記住這句", scene: s4,
+    cap: "平分以後，一份一定比原來少。先看<b>整條</b>切成幾小格，再看一份有幾小格。" },
+];
+
+// ===================== 工具（通常不用改）=====================
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+const P = (u, a, b) => clamp((u - a) / (b - a), 0, 1);           // u 在 [a,b] 的進度 0–1
+const ease = (x) => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+const lerp = (a, b, k) => a + (b - a) * k;
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); } // 固定種子亂數
+function txt(x, y, s, o = {}) {
+  const a = o.a || 'start', size = o.s || 32, fill = o.f || 'var(--chalk)', op = o.o ?? 1, w = o.w ? 700 : 400, cls = o.c || 't-chalk';
+  return `<text x="${x}" y="${y}" class="${cls}" font-size="${size}" font-weight="${w}" text-anchor="${a}" fill="${fill}" opacity="${op}">${esc(s)}</text>`;
+}
+function box(x, y, w, h, stroke = 'var(--chalk)', op = 1, fill = 'none') {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="18" fill="${fill}" stroke="${stroke}" stroke-width="3" opacity="${op}"/>`;
+}
+function head(u, kicker, title) {
+  const o = ease(P(u, 0, 0.8));
+  return txt(80, 90, kicker, { c: 't-body', s: 24, f: 'var(--chalk-dim)', o }) + txt(80, 150, title, { s: 50, w: 1, o });
+}
+
+let acc = 0; SEGS.forEach((s) => { s.a = acc; acc += s.len; s.b = acc; });
+window.DURATION = acc;
+window.SEGS = SEGS.map(({ len, grp, name, cap, a, b }) => ({ len, grp, name, cap, a, b }));
+const stage = document.getElementById('stage'), capEl = document.getElementById('caption');
+const segIndex = (t) => { for (let i = 0; i < SEGS.length; i++) if (t < SEGS[i].b) return i; return SEGS.length - 1; };
+window.seek = async function (t) {
+  t = clamp(Number(t) || 0, 0, window.DURATION);
+  const i = segIndex(t), s = SEGS[i];
+  const u = t - s.a;
+  // 段落切換時淡入淡出（只由 t 決定）
+  const fade = Math.min(P(u, 0, 0.35), i === SEGS.length - 1 ? 1 : 1 - P(u, s.len - 0.35, s.len));
+  stage.innerHTML = `<g opacity="${fade.toFixed(3)}">${s.scene(u)}</g>`;
+  capEl.innerHTML = s.cap; // 字幕只來自本檔 SEGS（作者撰寫、只含 <b>）
+  return true;
+};
+window.ready = Promise.all([document.fonts ? document.fonts.ready.catch(() => null) : null]);
+
+// ===================== 播放器外殼（只呼叫 seek）=====================
+document.title = META.title;
+document.getElementById('title').textContent = META.title;
+document.getElementById('subtitle').textContent = META.subtitle;
+document.getElementById('note').textContent = META.note;
+stage.setAttribute('aria-label', META.ariaLabel);
+const works = document.getElementById('works');
+if (!META.works.length) document.querySelector('.works').hidden = true;
+for (const [label, desc, href] of META.works) {
+  const li = document.createElement('li'), a = document.createElement('a'), sp = document.createElement('span');
+  a.href = href; a.textContent = label; a.target = '_blank'; a.rel = 'noopener'; sp.textContent = desc;
+  li.append(a, sp); works.append(li);
+}
+const playBtn = document.getElementById('play'), scrub = document.getElementById('scrub'), timeEl = document.getElementById('time');
+scrub.max = window.DURATION;
+// 分段刻度：每段分界一條細線（段落起點／總長）；刻度只畫在 #seekMarks，不影響 range 本身
+const playerMarks = document.getElementById('seekMarks');
+SEGS.forEach((s, i) => { if (i > 0) { const d = document.createElement('i'); d.style.left = (s.a / window.DURATION * 100) + '%'; playerMarks.append(d); } });
+// 進度條列收合：預設收起；只有獨立播放（非 embed）才讀寫 localStorage 的 UI 狀態，embed 一律不碰；不可用時只留在記憶體
+const playerEmbed = document.documentElement.classList.contains('embed');
+const playerUiGet = (k) => { if (playerEmbed) return false; try { return localStorage.getItem(k) === '1'; } catch { return false; } };
+const playerUiSet = (k, v) => { if (playerEmbed) return; try { localStorage.setItem(k, v ? '1' : '0'); } catch { /* 不可用時只留在記憶體 */ } };
+let playerSeekOpen = playerUiGet('anim.ui.seek');
+const playerToggle = document.getElementById('toggleSeek'), playerSeekRow = document.getElementById('seekrow');
+function playerApplyUi() {
+  playerSeekRow.hidden = !playerSeekOpen;
+  playerToggle.setAttribute('aria-expanded', String(playerSeekOpen));
+  playerToggle.textContent = playerSeekOpen ? '進度條 ▾' : '進度條 ▸';
+}
+playerToggle.onclick = () => { playerSeekOpen = !playerSeekOpen; playerUiSet('anim.ui.seek', playerSeekOpen); playerApplyUi(); };
+playerApplyUi();
+// ===== 標註工具（手寫筆跡＋文字；以段落為單位、只存在記憶體、不送網路）=====
+// 與研習平台頁同一套操作：畫筆、文字、5 色色票、收回上一筆、清除本段標註；「標註工具 ▸／▾」可收合（預設收起，鍵 anim.ui.ink）。
+// ?embed=1 完全不啟用（研習平台自己有標註）。座標一律存 0–1 的相對位置，舞台縮放或長寬比改變時筆跡仍落在同一處。
+(() => {
+  if (document.documentElement.classList.contains('embed')) return;
+  const stageEl = document.getElementById('stage') || document.getElementById('c');
+  const ctl = document.querySelector('.controls') || document.getElementById('bar');
+  if (!stageEl || !ctl || typeof window.seek !== 'function') return;
+  const COLORS = ['#efe9d8', '#f2c14e', '#e8875b', '#7fb6d9', '#8fd18a'];
+  const ends = typeof SEGS !== 'undefined' ? SEGS.map((s) => s.b) : TIMING.map((s) => s.end);
+  const segOf = (t) => { for (let i = 0; i < ends.length; i++) if (t < ends[i]) return i; return ends.length - 1; };
+  const uiGet = () => { try { return localStorage.getItem('anim.ui.ink') === '1'; } catch { return false; } };
+  const uiSet = (v) => { try { localStorage.setItem('anim.ui.ink', v ? '1' : '0'); } catch { /* 不可用時只留在記憶體 */ } };
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+  const store = new Map(); // 段落索引 → [{k:'s',color,pts} | {k:'l',x,y,text,color}]（依畫下順序）
+  const items = (i) => { let a = store.get(i); if (!a) store.set(i, (a = [])); return a; };
+  let seg = 0, tool = null, penColor = COLORS[1], drawing = null, labelAt = null, open = uiGet();
+
+  // 標註層：有 .board 就掛在木框內（與 SVG 同尺寸）；沒有（如純 canvas 舞台）就掛在舞台父層並追蹤舞台矩形
+  const board = stageEl.closest('.board'), host = board || stageEl.parentElement;
+  if (!board) host.style.position = 'relative';
+  const layer = mk('div', 'annoLayer'), cv = mk('canvas'), labels = mk('div', 'annoLabels'), inp = mk('input', 'annoInput');
+  cv.setAttribute('aria-label', '標註區');
+  inp.type = 'text'; inp.maxLength = 60; inp.hidden = true; inp.placeholder = '輸入文字，按 Enter 放上；Esc 取消'; inp.setAttribute('aria-label', '文字標註');
+  layer.append(cv, labels, inp); host.append(layer);
+  const ctx = cv.getContext('2d');
+
+  // 工具列（控制列第三列）與切換鈕
+  const toggle = mk('button', '', '標註工具 ▸'), row = mk('div', 'annoRow');
+  toggle.id = 'toggleInk'; toggle.type = 'button'; toggle.setAttribute('aria-controls', 'annoTools'); toggle.setAttribute('aria-expanded', 'false');
+  row.id = 'annoTools'; row.hidden = true;
+  const penBtn = mk('button', '', '畫筆'), textBtn = mk('button', '', '文字'), sw = mk('span', 'annoSwatches'), undoBtn = mk('button', '', '收回上一筆'), clearBtn = mk('button', '', '清除本段標註');
+  for (const b of [penBtn, textBtn, undoBtn, clearBtn]) b.type = 'button';
+  penBtn.setAttribute('aria-pressed', 'false'); textBtn.setAttribute('aria-pressed', 'false');
+  const swBtns = COLORS.map((c, i) => {
+    const b = mk('button', 'annoSwatch'); b.type = 'button'; b.style.background = c; b.setAttribute('aria-label', `顏色 ${i + 1}`); b.setAttribute('aria-pressed', c === penColor ? 'true' : 'false');
+    b.onclick = () => { penColor = c; swBtns.forEach((x) => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); if (labelAt) { inp.style.color = c; inp.focus(); } else if (!tool) setTool('pen'); };
+    sw.append(b); return b;
+  });
+  row.append(penBtn, textBtn, sw, undoBtn, clearBtn);
+  const seekToggle = document.getElementById('toggleSeek');
+  if (seekToggle && seekToggle.parentNode === ctl) seekToggle.after(toggle); else ctl.append(toggle);
+  ctl.append(row);
+
+  function fit() {
+    if (!board) { layer.style.inset = 'auto'; Object.assign(layer.style, { left: stageEl.offsetLeft + 'px', top: stageEl.offsetTop + 'px', width: stageEl.offsetWidth + 'px', height: stageEl.offsetHeight + 'px' }); }
+    const w = layer.clientWidth, h = layer.clientHeight, d = window.devicePixelRatio || 1;
+    layer.style.setProperty('--u', (w / 1600) + 'px');
+    cv.width = Math.max(1, Math.round(w * d)); cv.height = Math.max(1, Math.round(h * d));
+    redraw();
+  }
+  function strokePath(s) {
+    const p = s.pts, W = cv.width, H = cv.height, d = W / (layer.clientWidth || W);
+    if (p.length < 4) return;
+    ctx.strokeStyle = s.color; ctx.lineWidth = Math.max(2 * d, 5 * W / 1600); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(p[0] * W, p[1] * H);
+    for (let i = 2; i < p.length; i += 2) ctx.lineTo(p[i] * W, p[i + 1] * H);
+    ctx.stroke();
+  }
+  function redraw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const it of items(seg)) if (it.k === 's') strokePath(it);
+    if (drawing && drawing.seg === seg) strokePath(drawing);
+  }
+  function renderLabels() {
+    labels.replaceChildren(...items(seg).filter((i) => i.k === 'l').map((l) => {
+      const d = mk('div', 'annoLabel', l.text);
+      d.style.left = (l.x * 100) + '%'; d.style.top = (l.y * 100) + '%'; d.style.color = l.color; d.style.borderColor = l.color;
+      return d;
+    }));
+  }
+  function setTool(t) {
+    tool = t;
+    penBtn.setAttribute('aria-pressed', t === 'pen' ? 'true' : 'false');
+    textBtn.setAttribute('aria-pressed', t === 'text' ? 'true' : 'false');
+    cv.classList.toggle('on', !!t); cv.classList.toggle('text-mode', t === 'text');
+    if (t !== 'text') closeInput();
+  }
+  function openInput(x, y) {
+    labelAt = { x, y, seg };
+    inp.value = ''; inp.style.left = (Math.min(x, 0.62) * 100) + '%'; inp.style.top = (Math.max(0.05, Math.min(y, 0.95)) * 100) + '%'; inp.style.color = penColor;
+    inp.hidden = false; requestAnimationFrame(() => inp.focus());
+  }
+  function closeInput() { inp.hidden = true; labelAt = null; }
+  function norm(e) {
+    const r = cv.getBoundingClientRect();
+    return [Math.round(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * 10000) / 10000, Math.round(Math.max(0, Math.min(1, (e.clientY - r.top) / r.height)) * 10000) / 10000];
+  }
+  function endStroke() {
+    if (!drawing) return;
+    const s = drawing; drawing = null;
+    if (s.pts.length === 2) s.pts.push(s.pts[0] + 1 / 1600, s.pts[1] + 1 / 900); // 點一下也留下一個點
+    items(s.seg).push(s);
+    if (s.seg === seg) redraw();
+  }
+  cv.addEventListener('pointerdown', (e) => {
+    if (!tool) return;
+    e.preventDefault();
+    const [x, y] = norm(e);
+    if (tool === 'text') { openInput(x, y); return; }
+    cv.setPointerCapture(e.pointerId);
+    drawing = { k: 's', seg, color: penColor, pts: [x, y] };
+  });
+  cv.addEventListener('pointermove', (e) => {
+    if (!drawing) return;
+    const [x, y] = norm(e), p = drawing.pts, r = cv.getBoundingClientRect();
+    if (Math.hypot((x - p[p.length - 2]) * r.width, (y - p[p.length - 1]) * r.height) < 3 || p.length >= 800) return;
+    p.push(x, y); redraw();
+  });
+  cv.addEventListener('pointerup', endStroke);
+  cv.addEventListener('pointercancel', endStroke);
+  cv.addEventListener('click', (e) => e.stopPropagation()); // 全螢幕「點畫面播放／暫停」不被標註動作觸發
+  // 文字輸入：所有按鍵都不往上送，空白鍵、方向鍵、F 不會觸發播放器快捷鍵
+  inp.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      const text = inp.value.trim();
+      if (text && labelAt) { items(labelAt.seg).push({ k: 'l', x: labelAt.x, y: labelAt.y, text, color: penColor }); if (labelAt.seg === seg) renderLabels(); }
+      closeInput();
+    } else if (e.key === 'Escape') closeInput();
+  });
+  inp.addEventListener('keyup', (e) => e.stopPropagation());
+  inp.addEventListener('blur', (e) => { if (e.relatedTarget && row.contains(e.relatedTarget)) return; closeInput(); }); // 點色票／按鈕時保留輸入，點別處就取消
+  penBtn.onclick = () => setTool(tool === 'pen' ? null : 'pen');
+  textBtn.onclick = () => setTool(tool === 'text' ? null : 'text');
+  undoBtn.onclick = () => { if (items(seg).pop()) { redraw(); renderLabels(); } };
+  clearBtn.onclick = () => { if (items(seg).length && confirm('清除本段所有筆跡與文字標註？')) { items(seg).length = 0; redraw(); renderLabels(); } };
+  function applyUi() {
+    row.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    toggle.textContent = open ? '標註工具 ▾' : '標註工具 ▸';
+    if (!open) setTool(null);
+  }
+  toggle.onclick = () => { open = !open; uiSet(open); applyUi(); };
+  // 全螢幕下不放工具列；進入全螢幕時關閉畫筆，筆跡仍顯示（標註層在全螢幕元素內）
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) setTool(null); });
+  // 換段時顯示該段的標註：包住 seek，不改變 seek 的畫面與回傳值
+  const baseSeek = window.seek;
+  window.seek = async function (t) {
+    const r = await baseSeek.call(this, t);
+    const i = segOf(Number(t) || 0);
+    if (i !== seg) { seg = i; closeInput(); redraw(); renderLabels(); }
+    return r;
+  };
+  new ResizeObserver(fit).observe(board || stageEl);
+  applyUi(); fit();
+})();
+let cur = 0, playing = false, last = 0;
+const chap = document.getElementById('chapters');
+const btns = SEGS.map((s, i) => {
+  const li = document.createElement('li'), b = document.createElement('button');
+  b.type = 'button'; b.textContent = `${i + 1}・${s.name}`; b.onclick = () => { playerPause(); playerShow(s.a); };
+  li.append(b); chap.append(li); return b;
+});
+function playerShow(t) {
+  cur = clamp(t, 0, window.DURATION); scrub.value = cur;
+  timeEl.textContent = `${cur.toFixed(1)} / ${window.DURATION.toFixed(1)}`;
+  window.seek(cur);
+  const i = segIndex(cur); btns.forEach((b, j) => b.setAttribute('aria-current', j === i ? 'true' : 'false'));
+}
+function playerTick(now) { if (!playing) return; cur += (now - last) / 1000; last = now; if (cur >= window.DURATION) { cur = window.DURATION; playerPause(); } playerShow(cur); if (playing) requestAnimationFrame(playerTick); }
+function playerPlay() { if (cur >= window.DURATION - 0.05) cur = 0; playing = true; playBtn.textContent = '暫停'; last = performance.now(); requestAnimationFrame(playerTick); }
+function playerPause() { playing = false; playBtn.textContent = '播放'; }
+playBtn.onclick = () => (playing ? playerPause() : playerPlay());
+scrub.oninput = () => { playerPause(); playerShow(Number(scrub.value)); };
+document.getElementById('prev').onclick = () => { playerPause(); playerShow(SEGS[segIndex(cur - 0.6)].a); };
+document.getElementById('next').onclick = () => { playerPause(); const i = segIndex(cur) + 1; playerShow(i < SEGS.length ? SEGS[i].a : window.DURATION); };
+document.getElementById('fs').onclick = () => { const th = document.getElementById('theater'); document.fullscreenElement ? document.exitFullscreen() : th.requestFullscreen?.(); };
+addEventListener('keydown', (e) => {
+  if (document.documentElement.classList.contains('embed')) return;
+  if (e.target.closest('input,button')) return;
+  if (e.key === ' ') { e.preventDefault(); playing ? playerPause() : playerPlay(); }
+  else if (e.key === 'ArrowRight') document.getElementById('next').click();
+  else if (e.key === 'ArrowLeft') document.getElementById('prev').click();
+  else if (e.key === 'f' || e.key === 'F') document.getElementById('fs').click();
+});
+window.ready.then(() => playerShow(cur));
+// 研習平台嵌入契約（postMessage 握手，鍵名 ptt 為相容用）：被嵌入時才啟用
+addEventListener('message', (e) => {
+  if (e.source !== window.parent || window.parent === window) return;
+  const m = e.data;
+  if (!m || m.ptt !== 1 || m.type !== 'seek' || typeof m.t !== 'number' || !Number.isFinite(m.t)) return;
+  window.seek(m.t);
+});
+if (window.parent !== window) window.ready.then(() => parent.postMessage({ ptt: 1, type: 'ready', duration: window.DURATION }, '*'));
+</script>
+<script>
+'use strict';
+// ===== LAB：「換你動手」共用操作框架（說明見 LAB-GUIDE.md）=====
+// 接在播放器後面、另一個 <script> 裡：不改播放器，只包住 playerTick（知道真的播完了）與 window.seek（有人要看動畫就離開操作）。
+// 這裡只管共用的事：切換模式、把手拖拉與鍵盤、需要時才重畫、挑戰流程、按鈕。每關的畫面與數字寫在 pixel-island/labs/labK.js。
+const LAB = (() => {
+  const root = document.documentElement, quiet = matchMedia('(prefers-reduced-motion: reduce)');
+  const NS = 'http://www.w3.org/2000/svg', $ = (id) => document.getElementById(id);
+  let spec = null, active = false, quest = null, step = 'free', guess = null; // step：free → guess → do → show → end
+  let panel, card, picks, live, hint, liveText = '', touched = false;
+
+  const CSS = `
+html:not(.embed) .controls button{font-size:1rem}
+.lab-panel,.lab-grip,.lab-hint,.lab-back{display:none}
+html.lab .lab-back{display:inline-block}
+html.lab .controls>:not(.lab-back):not(#fs){display:none}
+html.lab .annoLayer{visibility:hidden}
+html.lab .theater{display:grid;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,460px);grid-template-rows:auto minmax(0,1fr);gap:8px 16px;align-items:stretch}
+html.lab .wrap{max-width:2200px}
+html.lab .stage-area{grid-area:1/1;aspect-ratio:16/9.3;max-height:calc(100vh - 190px)}
+html.lab .caption{grid-area:2/1}
+html.lab.quest .caption{visibility:hidden}
+html.lab .lab-panel{grid-area:1/2/3/3;display:flex;flex-direction:column;gap:.7em;min-width:0;min-height:0;overflow-y:auto;font-size:clamp(16px,1.2vw,24px);padding:2px}
+@media (max-aspect-ratio:1/1){
+  html.lab .theater{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}
+  html.lab .lab-panel{grid-area:3/1;gap:.4em}
+  html.lab.quest .caption{display:none}
+}
+@media (max-width:640px){html.lab .sub{display:none}}
+.lab-panel [hidden]{display:none!important}
+.lab-panel button{font-size:1em;min-height:44px;padding:.3em .9em}
+.lab-panel button:disabled{opacity:.45;cursor:default;border-color:var(--chalk-dim);color:var(--chalk)}
+.lab-panel button.main{border-color:var(--yellow);background:var(--yellow);color:var(--board-deep);font-weight:700}
+.lab-row{display:flex;flex-wrap:wrap;gap:8px}
+.lab-panel p{margin:0;line-height:1.45}
+.lab-title{font-size:1em;font-weight:700;color:var(--yellow);margin:0}
+.lab-card{display:flex;flex-direction:column;gap:.4em;background:rgba(0,0,0,.22);border:2px solid var(--frame);border-radius:10px;padding:.5em .8em}
+.lab-card:focus{outline:none}
+.lab-vs{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.3em .8em;margin:0;line-height:1.4}
+.lab-ask{font-size:1.12em;font-weight:700}
+.lab-ask b,.lab-learn b{color:var(--yellow)}
+.lab-learn{font-size:1.2em;font-weight:700;border-top:2px solid var(--frame);padding-top:.5em}
+.lab-vs dt{color:var(--chalk-dim)}
+.lab-vs dd{margin:0;font-weight:700}
+html.lab .lab-grip:not([hidden]){display:grid;place-items:center;position:absolute;z-index:4;transform:translate(-50%,-50%);padding:0;border:3px solid #1a2036;border-radius:50%;background:#ffd25e;color:#1a2036;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 0 0 3px #f3ecd8}
+.lab-grip:active,.lab-grip.held{cursor:grabbing;background:#fff0b8}
+.lab-grip:focus-visible{outline:4px solid #fff;outline-offset:5px}
+.lab-grip svg{width:62%;height:62%;pointer-events:none}
+html.lab .lab-hint:not([hidden]){display:flex;align-items:flex-start;gap:4px;position:absolute;z-index:5;pointer-events:none;white-space:nowrap}
+.lab-hint svg{width:38px;height:44px;flex:none}
+.lab-hint span{margin-top:16px;padding:.15em .6em;border-radius:8px;background:#1a2036;color:#ffd25e;font-weight:700;font-size:18px}
+.lab-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}`;
+
+  /* ---------- 1. 小工具 ---------- */
+  function h(tag, cls = '', ...kids) { const e = document.createElement(tag); if (cls) e.className = cls; e.append(...kids); return e; }
+  function pic(viewBox, inner) { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', viewBox); s.setAttribute('aria-hidden', 'true'); s.innerHTML = inner; return s; }
+  // 一排按鈕：沿用原本的按鈕元素，重畫時鍵盤焦點才不會跑掉。list：[{ text, run, main, off }]
+  function buttons(box, list) {
+    while (box.children.length > list.length) box.lastChild.remove();
+    list.forEach((b, i) => {
+      let e = box.children[i]; if (!e) { e = h('button'); e.type = 'button'; box.append(e); }
+      if (e.textContent !== b.text) e.textContent = b.text;
+      e.className = b.main ? 'main' : ''; e.disabled = !!b.off; e.onclick = b.run;
+    });
+    box.hidden = !list.length;
+  }
+  const scale = () => stage.getBoundingClientRect().width / 1600 || 1;       // 舞台 1 單位＝螢幕幾 px
+  const size = (min, px) => Math.max(min, px / scale());                     // 舞台上的字：至少 min 單位，而且螢幕上至少 px
+  const say = (text) => { if (text !== liveText) live.textContent = liveText = text; };
+
+  /* ---------- 2. 重畫：有動作或有改變才要下一格，做完就停 ---------- */
+  const moves = new Map(); let asked = false, frames = 0;
+  function refresh() { if (active && !asked) { asked = true; requestAnimationFrame(tick); } }
+  // 在 sec 秒內把 k 從 0 帶到 1；同名的會取代舊的。使用者要求減少動態時直接到結果
+  function animate(name, sec, on, done) {
+    if (quiet.matches) { moves.delete(name); on(1); done?.(); } else { on(0); moves.set(name, { sec, on, done, t0: null }); }
+    refresh();
+  }
+  function stop(name) { name ? moves.delete(name) : moves.clear(); }
+  function tick(now) {
+    asked = false; if (!active) return;
+    for (const [name, m] of [...moves]) {
+      if (moves.get(name) !== m) continue;
+      m.t0 ??= now; const k = Math.min(1, (now - m.t0) / 1000 / m.sec); m.on(k);
+      if (k >= 1) { moves.delete(name); m.done?.(); }
+    }
+    frames++;
+    const f = spec.frame(); VX.draw(f); stage.innerHTML = f.svg || '';
+    placeGrips(f.grips || []); showCard(); spec.update?.(f);
+    if (moves.size) refresh();
+  }
+
+  /* ---------- 3. 把手：滑鼠、觸控、筆、鍵盤 ---------- */
+  const grips = new Map(); let held = null; // held：正在拖的那一根手指
+  function makeGrip(id) {
+    const e = h('button', 'lab-grip', pic('0 0 24 24', '<path d="M5 12V5h7M19 12v7h-7M6 6l12 12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>'));
+    e.type = 'button'; stage.parentElement.append(e);
+    const g = { e, at: null };
+    const point = (ev) => { const r = stage.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * 1600, (ev.clientY - r.top) / r.height * 900]; };
+    e.addEventListener('pointerdown', (ev) => {
+      if (held || !g.at || ev.button > 0) return; // 第二根手指與右鍵不理
+      ev.preventDefault(); e.focus({ preventScroll: true }); hideHint();
+      const [X, Y] = point(ev); held = { id, pointer: ev.pointerId, dx: X - g.at.x, dy: Y - g.at.y };
+      try { e.setPointerCapture(ev.pointerId); } catch { /* 手指已經離開 */ }
+      e.classList.add('held'); spec.drag(id, g.at.x, g.at.y, 'start'); refresh();
+    });
+    e.addEventListener('pointermove', (ev) => {
+      if (held?.id !== id || held.pointer !== ev.pointerId) return;
+      const [X, Y] = point(ev); spec.drag(id, X - held.dx, Y - held.dy, 'move'); refresh();
+    });
+    const drop = (ev) => { if (held?.id === id && held.pointer === ev.pointerId) release(); };
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) e.addEventListener(type, drop);
+    e.addEventListener('contextmenu', (ev) => ev.preventDefault());
+    e.addEventListener('keydown', (ev) => {
+      const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key]; if (!d || held) return;
+      ev.preventDefault(); hideHint(); spec.key(id, ...d); refresh(); say(spec.say());
+    });
+    grips.set(id, g); return g;
+  }
+  function release() { // 放開、被系統中斷、離開操作都走這裡：停在最後的形狀
+    if (!held) return;
+    const { id } = held; held = null; grips.get(id).e.classList.remove('held');
+    spec.drag(id, 0, 0, 'end'); say(spec.say()); refresh();
+  }
+  // frame() 給的把手：{ id, x, y, label, push: [右, 下], turn }；push 是從 (x, y) 往外推幾個半徑，才不會蓋住要數的東西
+  function placeGrips(list) {
+    for (const [id, g] of grips) if (!list.some((o) => o.id === id)) { if (held?.id === id) release(); g.e.hidden = true; g.at = null; }
+    const k = scale(), R = Math.max(23, 34 * k), in_ = (v, max) => Math.min(max - R - 3, Math.max(R + 3, v));
+    list.forEach((o, i) => {
+      const g = grips.get(o.id) || makeGrip(o.id), [px, py] = o.push || [0, 0], x = in_(o.x * k + px * R, 1600 * k), y = in_(o.y * k + py * R, 900 * k);
+      g.at = o; g.e.hidden = false; g.e.setAttribute('aria-label', o.label); g.e.firstChild.style.transform = `rotate(${o.turn || 0}deg)`;
+      Object.assign(g.e.style, { left: x + 'px', top: y + 'px', width: R * 2 + 'px', height: R * 2 + 'px' });
+      if (i === 0) placeHint(x, y);
+    });
+    if (!list.length) hint.hidden = true;
+  }
+  // 第一次進來的手勢示意：動三次就停在旁邊，碰到把手就不再出現
+  let sway = 0;
+  function placeHint(x, y) { hint.hidden = touched || x > 1600 * scale() - 140; if (!hint.hidden) Object.assign(hint.style, { left: x + 2 + sway * 30 + 'px', top: Math.min(y + 4 + sway * 20, 900 * scale() - 46) + 'px' }); }
+  function hideHint() { touched = true; stop('hint'); hint.hidden = true; }
+
+  /* ---------- 4. 小挑戰：先猜 → 動手 → 演出結果 → 和猜的放在一起 ---------- */
+  function go(next) { step = next; if (active) { refresh(); card.dataset.focus = '1'; } }
+  function openQuest(i) {
+    release(); stop(); quest = spec.quests[i]; guess = null; go('guess'); quest.begin(); captions();
+  }
+  function leaveQuest() { release(); stop(); quest = null; guess = null; go('free'); spec.free(); captions(); }
+  // 學生做出來了：先演，演完才出現結論
+  function reveal() { release(); go('show'); quest.show(() => { go('end'); captions(); }); }
+  // 題目、答案、結論都放在同一張卡裡，眼睛不用兩邊跑；舞台下方那一行只在自由操作時用
+  function captions() {
+    root.classList.toggle('quest', !!quest); $('caption').innerHTML = quest ? '' : spec.caption;
+    const [, ask, , , , , learn] = card.children, end = !!quest && step === 'end';
+    ask.innerHTML = quest ? quest.ask : ''; learn.innerHTML = end ? quest.learn() : ''; learn.hidden = !end; if (end) say(learn.textContent);
+  }
+  function showCard() {
+    const list = spec.quests, exit = { text: '回到自由操作', run: leaveQuest }; card.hidden = !quest; picks.hidden = !!quest;
+    buttons(picks.lastChild, list.map((q, i) => ({ text: q.name, run: () => openQuest(i) })));
+    if (!quest) { if (card.dataset.focus) { delete card.dataset.focus; picks.querySelector('button').focus({ preventScroll: true }); } return; }
+    const [title, , info, extra, acts, vs, , foot] = card.children, n = list.indexOf(quest);
+    title.textContent = `${quest.name}：${{ guess: '先猜猜看', do: '動手找', show: '看仔細', end: '和你猜的比一比' }[step]}`;
+    info.textContent = step === 'guess' ? '猜錯沒關係，等一下自己做做看。' : step === 'do' ? quest.hint() : ''; info.hidden = !info.textContent;
+    extra.replaceChildren(...(step === 'do' && quest.list ? quest.list() : [])); extra.hidden = !extra.children.length;
+    buttons(acts, step === 'guess' ? quest.options.map((o) => ({ text: o, run: () => { guess = o; go('do'); } })) : step === 'do' ? [...quest.actions(), exit] : []); // 動手時離開鈕放同一排，小螢幕才放得下
+    vs.replaceChildren(...(step === 'guess' ? [] : [h('dt', '', step === 'end' ? '你本來猜' : '你猜'), h('dd', '', guess)]), ...(step === 'end' ? [h('dt', '', '做出來'), h('dd', '', quest.result())] : [])); vs.hidden = !vs.children.length;
+    buttons(foot, step === 'do' ? [] : [...(step === 'end' && n + 1 < list.length ? [{ text: '下一個挑戰', main: true, run: () => openQuest(n + 1) }] : []), ...(step === 'end' ? [{ text: '再玩一次', run: () => openQuest(n) }] : []), exit]);
+    if (card.dataset.focus) { delete card.dataset.focus; card.focus({ preventScroll: true }); } // 換步驟時，鍵盤與報讀從卡片開頭接續
+  }
+
+  /* ---------- 5. 看動畫 ⇄ 換你動手 ---------- */
+  function enter() {
+    if (active || !spec) return;
+    playerPause(); active = true; root.classList.add('lab'); scrollTo(0, 0);
+    for (const b of document.querySelectorAll('.annoRow button[aria-pressed="true"]:not(.annoSwatch)')) b.click(); // 收起畫筆，才不會和拖拉搶
+    captions(); spec.enter();
+    if (!touched) animate('hint', 4.8, (k) => { sway = Math.sin(k * 3 * Math.PI) ** 2; });
+    refresh();
+  }
+  function leave() { // 演到一半離開：直接到結果，回來時不會卡住
+    if (!active) return;
+    release(); for (const [name, m] of [...moves]) { moves.delete(name); m.on(1); m.done?.(); }
+    active = false; root.classList.remove('lab', 'quest');
+    for (const g of grips.values()) g.at = null;
+  }
+  function start(level) {
+    if (root.classList.contains('embed')) return; // 內嵌時只有動畫
+    spec = level;
+    document.head.append(h('style', '', CSS));
+    const back = h('button', 'lab-back', '回去看動畫'), open = h('button', 'lab-open', '直接動手'); back.type = open.type = 'button';
+    back.onclick = () => { leave(); playerPlay(); }; open.onclick = enter; // playerPlay：已經播完就從頭播
+    document.querySelector('.controls').prepend(back); $('fs').before(open);
+    panel = h('section', 'lab-panel'); panel.setAttribute('aria-label', '換你動手');
+    picks = h('div', 'lab-picks', h('p', 'lab-title', '小挑戰'), h('div', 'lab-row'));
+    card = h('div', 'lab-card', h('p', 'lab-title'), h('p', 'lab-ask'), h('p'), h('div', 'lab-row'), h('div', 'lab-row'), h('dl', 'lab-vs'), h('p', 'lab-learn'), h('div', 'lab-row')); card.tabIndex = -1; card.hidden = true;
+    live = h('div', 'lab-live'); live.setAttribute('aria-live', 'polite');
+    hint = h('div', 'lab-hint', pic('0 0 38 44', '<path d="M12 24V6a4 4 0 0 1 8 0v12l10 2.5c3 .8 4.500 2.500 4.200 5.500l-1.200 9c-.4 3-2.500 5-5.500 5H18c-2 0-3.500-.8-4.700-2.400L4.500 27c-1.500-2.200 1.500-5 4-3.200z" fill="#f3ecd8" stroke="#1a2036" stroke-width="2.500" stroke-linejoin="round"/>'), h('span', '', '拉拉看')); hint.hidden = true;
+    level.panel(panel); panel.append(card, picks, live); $('theater').append(panel); stage.parentElement.append(hint);
+    const tick0 = playerTick; playerTick = (now) => { const was = playing; tick0(now); if (was && !playing && cur >= window.DURATION) enter(); };
+    const seek0 = window.seek; window.seek = (t) => { leave(); return seek0(t); };
+    document.addEventListener('keydown', (e) => { if (active && (e.key === ' ' || e.key.startsWith('Arrow'))) e.stopPropagation(); }); // 操作時，空白鍵與方向鍵不控制動畫
+    new ResizeObserver(refresh).observe(stage);
+  }
+  return { start, enter, leave, refresh, animate, stop, reveal, h, pic, buttons, size, say, get active() { return active; }, get step() { return step; }, get quest() { return quest; }, get frames() { return frames; }, get spec() { return spec; }, get held() { return held; } };
+})();
+
+// ----- 第 20 關：換你動手 -----
+(() => {
+// 第 20 關「平分以後變多少」換你動手。巧克力、空框、切線都用 scenes/ch20.js 的 KIT.ch20，數量從畫出來的格子數。
+// 分法有兩種：每一格都切成 m 小格，一份拿一橫排；分子剛好分得完時，可以不切，直接一份拿幾格。
+const K = KIT.ch20, VIEW = K.VIEW, TOPY = 172, HH = 240, LOWY = 520, HER = [44, 12], MINM = 2, MAXM = 4, MIND = 2, MAXD = 8, PAIR = [152, 532];
+const st = { den: 6, num: 5, m: 3, cut: false, ck: 0, split: false, sk: 0, out: false, ok: 0, view: '', gk: 0, tried: [], note: '', cam: 1, glow: 0 };
+const settled = () => ['cut', 'split', 'out'].every((n, i) => st[['ck', 'sk', 'ok'][i]] === (st[n] ? 1 : 0)), even = () => st.num % st.m === 0, sliced = () => st.ck >= 1, rows = () => (sliced() ? st.m : 1);
+const shareOf = (q) => (sliced() ? q.r : Math.floor(q.c * st.m / st.num)), frac = (a, b) => `${a}/${b}`, also = (a, b) => { const t = K.least(a, b); return t ? `，也就是 ${t} 條` : ''; };
+
+/* ---------- 操作 ---------- */
+function whole() { for (const n of ['cut', 'split', 'out']) LAB.stop(n); Object.assign(st, { cut: false, ck: 0, split: false, sk: 0, out: false, ok: 0, note: '', glow: 0 }); }
+function set(key, v) {
+  const o = { den: st.den, num: st.num, m: st.m }; o[key] = key === 'den' ? clamp(v, MIND, MAXD) : key === 'num' ? clamp(v, 1, st.den - 1) : clamp(v, MINM, MAXM); o.num = Math.min(o.num, o.den - 1);
+  if (o.den === st.den && o.num === st.num && o.m === st.m) return; whole(); Object.assign(st, o);
+}
+const run = (flag, key, sec, to, done) => { const from = st[key]; st[flag] = !!to; st.note = ''; LAB.animate(flag, sec, (k) => { st[key] = k >= 1 ? to : lerp(from, to, k); }, () => { done?.(); LAB.say(say()); }); };
+const slice = () => run('cut', 'ck', 1.2, 1);
+function split() { if (!sliced() && !even()) { st.note = `${st.num} 格不能剛好分成 ${st.m} 份。先再切小格。`; LAB.say(st.note); return; } run('split', 'sk', .5 + st.m * .3, 1); }
+const take = (on) => run('out', 'ok', on ? 1 : .7, on ? 1 : 0, () => { const way = sliced() ? 'cut' : 'plain'; if (on && !st.tried.includes(way)) st.tried.push(way); });
+function reset(o) { LAB.stop(); Object.assign(st, { den: 6, num: 5, m: 3, view: '', gk: 0, tried: [], cam: 1 }, o); whole(); }
+
+/* ---------- 畫面 ---------- */
+function mainView(s) {
+  const n = rows(), list = K.cells(st.den, n, TOPY, HH), slide = LOWY - (sliced() ? TOPY + HH * (n - 1) / n : TOPY), e = ease(st.ok);
+  const objs = [K.none(list, { s }), list.filter((q) => q.c < st.num).map((q) => { const i = shareOf(q), mine = st.split && i === 0, k = st.split ? ease(clamp(st.sk * (st.m + 1) / 2 - i * .5, 0, 1)) : 0; return K.choc({ ...q, Y: q.Y + (mine ? slide * e : 0) }, { s, lift: mine ? Math.sin(e * Math.PI) * 4 : 0, tint: K.COLORS[i], tk: .62 * k, glow: mine ? st.glow * .4 : 0, share: st.sk >= 1 ? i : -1, out: mine && st.ok >= 1 }); })];
+  return { objs, slide };
+}
+// 上下兩條一樣長的巧克力：q.pair 決定裡面放什麼
+function pairView() {
+  const size = LAB.size(44, 13), q = LAB.quest, objs = []; let svg = '';
+  if (q.whole) { // 切之前、切之後
+    const list = PAIR.map((Y, i) => K.cells(st.den, i ? st.m : 1, Y, HH)); objs.push(list.map((l, i) => [K.none(l, { side: i }), l.filter((c) => c.c < st.num).map((c) => K.choc(c, { side: i }))])); const X = K.X0 + K.WIDE * st.num / st.den;
+    svg += K.path(VIEW, [[X, PAIR[0] - 22], [X, PAIR[1] + HH + 22]], { color: KIT.RED, w: 7, dash: '4 20', op: P(st.gk, .3, .6) });
+  } else { // 一份：直接分的一格、切小格分的一橫排；橫排的小格再疊成一直排來比
+    const g = ease(P(st.gk, .35, .85)), a = K.cells(st.den, 1, PAIR[0], HH), b = K.cells(st.den, st.m, PAIR[1], HH), each = st.num / st.m; objs.push(K.none(a, { side: 0 }), K.none(b, { side: 1 }), a.filter((c) => c.c < each).map((c) => K.choc(c, { side: 0, tint: K.COLORS[0], tk: .62 })));
+    b.filter((c) => c.r === 0 && c.c < st.num).forEach((c) => { const to = b.find((t) => t.c === Math.floor(c.c / st.m) && t.r === c.c % st.m); objs.push(K.choc({ ...c, X: lerp(c.X, to.X, g), Y: lerp(c.Y, to.Y, g) }, { side: 1, tint: K.COLORS[0], tk: .62, lift: Math.sin(g * Math.PI) * (2 + c.c) })); });
+  }
+  const f = objs.flat(9), n = (unit, side) => f.filter((o) => o.unit === unit && o.side === side).length;
+  PAIR.forEach((Y, i) => { svg += K.frame(VIEW, Y, HH) + KIT.plate(800, Y - size * .8 - 16, `${q.names[i]}：${frac(n('choc', i), n('none', i))} 條`, { size, color: KIT.YELLOW }); });
+  return { objs, svg };
+}
+function frame() {
+  const intro = st.cam < 1, cam = KIT.camMix(KIT.HOME, VIEW, ease(st.cam)), step = LAB.step, rise = ease(P(st.cam, .3, .9)), grips = [], base = [KIT.isle({ props: 1 - P(st.cam, .2, .7) }), intro ? KIT.girlWalk([KIT.spot(3), HER], st.cam, { startFace: -118, endFace: -150 }) : KIT.girl(...HER, -150, { pose: step === 'end' ? 'cheer' : 'stand' }), K.tray(130, 800, rise)];
+  if (st.view === 'pair') { const v = pairView(); return { cam: VIEW, objs: [...base, v.objs], svg: v.svg, grips }; }
+  const v = mainView(rise), objs = [...base, v.objs]; if (intro) return { cam, objs, svg: '', grips };
+  const all = v.objs.flat(9), total = all.filter((o) => o.unit === 'none').length, size = LAB.size(44, 13); let svg = K.frame(cam, TOPY, HH);
+  if (st.cut && st.ck < 1) svg += K.cuts(cam, st.m, TOPY, HH, st.ck); else svg += KIT.plate(800, TOPY - size * .8 - 22, `整條 ${total} ${sliced() ? '小格' : '格'}`, { size });
+  const mine = K.cells(st.den, rows(), TOPY, HH).filter((q) => q.c < st.num && shareOf(q) === 0), word = Math.min(LAB.size(44, 11), HH / rows() * .72);
+  if (st.out && st.ok >= 1) { // 拿出來的一份，一格一格編號
+    mine.forEach((q, i) => { svg += KIT.word(q.X + q.W / 2, q.Y + v.slide + q.H / 2, i + 1, { size: word, color: KIT.YELLOW }); });
+    const right = Math.max(...mine.map((q) => q.X + q.W)), low = Math.max(...mine.map((q) => q.Y + q.H)) + v.slide, t = `一份 ${mine.length} ${sliced() ? '小格' : '格'}`, w = [...t].reduce((n, c) => n + (c === ' ' ? .3 : /\d/.test(c) ? .58 : 1), 1.1) * size / 2;
+    svg += sliced() ? KIT.plate(K.X0 + w, low + size * .8 + 20, t, { size, color: KIT.YELLOW }) : KIT.plate(right + w + 24, LOWY + HH / 2, t, { size, color: KIT.YELLOW });
+  }
+  if (step === 'free' && !st.cut && !st.split) { const x = K.X0 + K.WIDE * st.num / st.den; grips.push({ id: 'num', x, y: TOPY + HH, push: [0, 1.2], turn: -45, label: '把手：左右拖，或按左右鍵，改變有幾格巧克力' }); }
+  return { cam, objs, svg, grips };
+}
+
+/* ---------- 面板 ---------- */
+const { h: el, buttons } = LAB, ui = {};
+const STYLE = `
+.l20-pick{display:grid;grid-template-columns:auto auto;gap:4px 6px;justify-content:start}.l20-step:last-child{grid-column:1/-1}
+.l20-step{display:flex;align-items:center;gap:2px;white-space:nowrap}.l20-step b{min-width:.95em;text-align:center;color:#ffd25e;font-size:1.15em}.lab-panel .l20-step button{width:44px;padding:0}
+.l20-rows{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.12em .8em;background:#1a2036;border-radius:10px;padding:.4em .7em;margin:0;line-height:1.4}
+.l20-rows dt{color:var(--chalk);white-space:nowrap}.l20-rows dd{margin:0;font-weight:700;color:#ffd25e}.l20-rows .no{color:var(--chalk-dim);font-weight:400}
+.l20-kept{background:#1a2036;border-radius:8px;padding:.15em .6em;font-weight:700}`;
+const count = (f) => { const all = f.objs.flat(9).filter(Boolean), c = all.filter((o) => o.unit === 'choc'); return { total: all.filter((o) => o.unit === 'none').length, have: c.length, one: c.filter((o) => o.share === 0).length }; };
+const unit = () => (sliced() ? '小格' : '格'), oneText = (c) => `${frac(c.one, c.total)} 條${also(c.one, c.total)}`;
+const say = () => { const c = count(LAB.spec.frame()); return st.note || `有 ${frac(st.num, st.den)} 條，平分成 ${st.m} 份。${sliced() ? `整條切成 ${c.total} 小格。` : ''}${st.out && st.ok >= 1 && !LAB.quest?.whole ? `一份 ${c.one} ${unit()}，是 ${oneText(c)}。` : ''}`; };
+const plainShare = () => frac(st.num / st.m, st.den), cutShare = () => frac(st.num, st.den * st.m), glow = (end) => LAB.animate('glow', 1.4, (k) => { st.glow = Math.sin(k * Math.PI); }, end), toPair = (end) => { st.view = 'pair'; st.gk = 0; LAB.animate('pair', 2.6, (k) => { st.gk = k; }, end); };
+
+LAB.start({
+  state: st, settled, say, frame, set,
+  caption: '先改巧克力有多少，再<b>平分</b>，拿一份出來看。',
+  enter() { if (st.view !== 'pair') LAB.animate('cam', 1.3, (k) => { st.cam = k; }); },
+  free() { reset({}); },
+  numAt: (n) => [K.X0 + K.WIDE * n / st.den, TOPY + HH], // 把手貼著哪一點（測試也用）
+  drag(id, X, Y, phase) { if (phase !== 'move') return; const v = (X - K.X0) / (K.WIDE / st.den); if (Math.abs(v - st.num) > .58) set('num', Math.round(v)); },
+  key(id, dx, dy) { set('num', st.num + (dx || -dy)); },
+  panel(box) {
+    document.head.append(el('style', '', STYLE));
+    const step = (key, label, tail) => { const b = el('b'), btn = (t, d) => { const e = el('button', '', t); e.type = 'button'; e.setAttribute('aria-label', `${label}${d > 0 ? '加' : '減'} 1`); e.onclick = () => { set(key, st[key] + d); LAB.refresh(); LAB.say(say()); }; return e; }, less = btn('－', -1), more = btn('＋', 1); return { key, b, less, more, box: el('div', 'l20-step', label, less, b, more, tail) }; };
+    ui.steps = [step('den', '分母', ''), step('num', '分子', ''), step('m', '平分成', '份')]; ui.pick = el('div', 'l20-pick', ...ui.steps.map((o) => o.box));
+    ui.rows = el('dl', 'l20-rows'); ui.note = el('p'); ui.tools = el('div', 'lab-row'); box.append(ui.pick, ui.rows, ui.note, ui.tools);
+  },
+  update(f) {
+    const q = LAB.quest, hands = LAB.step === 'free' || LAB.step === 'do'; ui.pick.hidden = !hands || !!q; ui.rows.hidden = ui.tools.hidden = !hands; ui.note.hidden = !hands || !!q || !st.note; ui.note.textContent = st.note; if (!hands) return;
+    const lim = { den: [MIND, MAXD], num: [1, st.den - 1], m: [MINM, MAXM] }; for (const o of ui.steps) { o.b.textContent = st[o.key]; o.less.disabled = st[o.key] <= lim[o.key][0]; o.more.disabled = st[o.key] >= lim[o.key][1]; }
+    const c = count(f), busy = !settled(), cutting = st.cut && st.ck < 1, out = st.out && st.ok >= 1;
+    const list = [['原來有', `${frac(st.num, st.den)} 條`, ''], ['整條共', cutting ? '切的時候看仔細' : `${c.total} ${unit()}`, cutting ? 'no' : ''], ...(q?.whole ? [['巧克力有', cutting ? '切的時候看仔細' : `${c.have} ${unit()}`, cutting ? 'no' : '']] : [['一份有', st.sk >= 1 ? `${c.one} ${unit()}` : '還沒分', st.sk >= 1 ? '' : 'no'], ['一份是', out ? oneText(c) : '還沒拿出來', out ? '' : 'no']])];
+    ui.rows.replaceChildren(...list.flatMap(([a, b, k]) => [el('dt', '', a), el('dd', k, b)]));
+    const act = (text, fn, off) => ({ text, off: busy || off, run() { fn(); LAB.refresh(); } });
+    buttons(ui.tools, [act('再切小格', slice, st.cut || st.split), ...(q?.whole ? [] : [act(`分成 ${st.m} 份`, split, st.split), act(st.out ? '放回去' : '拿一份出來', () => take(!st.out), !st.split)]), act('重新來', whole, !st.cut && !st.split && !st.note)]);
+  },
+
+  quests: [
+    {
+      name: '挑戰 1', ask: '<b>5/6 條</b>巧克力平分成 <b>3 份</b>，一份是幾分之幾條？', options: ['5/18', '15/18', '5/2'],
+      begin: () => reset({}),
+      hint: () => st.note || (!settled() ? '看仔細。' : !st.cut ? '5 格要平分成 3 份。先把每一格再切小格。' : !st.split ? '切好了，分成 3 份。' : !st.out ? '拿一份出來，數數看。' : '一份有幾小格？整條有幾小格？'),
+      actions: () => [{ text: '數好了', main: true, off: !st.out || !settled(), run: () => LAB.reveal() }],
+      show: glow,
+      result: () => `整條 ${st.den * st.m} 小格，一份 ${st.num} 小格，是 ${cutShare()} 條`,
+      learn: () => `15/18 條和 5/6 條<b>一樣多</b>，等於沒有分。5/2 條<b>比原來還多</b>。平分以後，一份是 <b>${cutShare()} 條</b>。`,
+    },
+    {
+      name: '挑戰 2', ask: '把 5/6 的分子和分母<b>都乘 3</b>，巧克力會變多嗎？', options: ['變多', '一樣多', '變少'], whole: true, names: ['切之前', '切之後'],
+      begin: () => reset({}),
+      hint: () => (!settled() ? '看仔細。' : !st.cut ? '每一格切成 3 小格，格子的數量就都乘 3。切切看。' : '切好了。和切之前放在一起看。'),
+      actions: () => [{ text: '前後放在一起看', main: true, off: !st.cut || !settled(), run: () => LAB.reveal() }],
+      show: toPair,
+      result: () => `${frac(st.num, st.den)} 條和 ${frac(st.num * st.m, st.den * st.m)} 條一樣多`,
+      learn: () => '每一格切成 3 小格，格子變多，每格變小，<b>巧克力沒有變多</b>。',
+    },
+    {
+      name: '挑戰 3', ask: '<b>3/4 條</b>平分成 <b>3 份</b>，一定要再切小格嗎？', options: ['一定要切', '不一定要切'], names: ['直接分', '切小格分'],
+      begin: () => reset({ den: 4, num: 3 }), list: () => st.tried.map((t) => el('span', 'l20-kept', t === 'plain' ? `直接分：${plainShare()} 條` : `切小格分：${cutShare()} 條`)),
+      hint() {
+        if (!settled()) return '看仔細。'; if (st.tried.length > 1) return '兩種都做過了，放在一起看。'; const done = st.tried[0], other = done === 'plain' ? '這次先再切小格，再分。' : '這次不切，直接分成 3 份。';
+        if (done && (st.out || st.split && (sliced() ? 'cut' : 'plain') === done)) return `按「重新來」。${other}`; if (done && !st.split && (done === 'plain' ? !st.cut : !st.cut)) return other; if (done === 'cut' && st.cut && !st.split) return `這種做過了。按「重新來」。${other}`;
+        return !st.split ? (st.cut ? '切好了，分成 3 份。' : '有 3 格，要分成 3 份。先試一種分法。') : '拿一份出來看。';
+      },
+      actions: () => [{ text: '放在一起看', main: true, off: st.tried.length < 2 || !settled(), run: () => LAB.reveal() }],
+      show: toPair,
+      result: () => `${plainShare()} 條和 ${cutShare()} 條一樣多`,
+      learn: () => '3 格平分成 3 份，<b>剛好分得完，可以直接分</b>。再切小格來分也可以，兩種一樣多。',
+    },
+  ],
+});
+
+})();
+</script>
+<script>if(document.fonts)for(const w of [700,400])for(const f of ['LXGW WenKai TC','Noto Sans TC'])document.fonts.load(w+' 40px "'+f+'"',"0123456789→⇄▸▾、。「」・一上下不並中串之乘也了二交仔以件份伸位住佔作你來例係個候做停傳像元先光克入內全兩公共具再出分切列別到制則前剛剩力加動區卡原去取句只叫可台右吃合同向呼和哪啟單嗎器回固圓圖在地型場外多大套女好如子字存孩學它完定容實寫寬寸專小少就尺層屬島嵌工左巧己已布常幕平幾度庫延建式形影往後得性想憶成或截戰所扇手才打扣找把披拇拉拖拿持指按挑捲掉掛接控提換播操攔收改放教整數文新方於明是時景暫最會有木本材東板析果架查校格框案條標模樣次正段母每比決沒沿法消深清減滑演瀏為照版物狀猜獨玩理生產用由界留畫疊白的盤目直看研硬示程種空窗立章第筆等算節籤粗級素細組結給經維網綴線置義習能自至與舞色若落蓋薩處螢行裡複西要規視覽解觸計記設註評詢試說請讀變起跡跳身軌軸輸轉辦透這通速造進過道選還那部都重量錯鍵鏡開間閱關除際離面頁預頭題顏類顯風餘骨體高黃黑鼠（）＋，－／：；＝？｜～").catch(()=>null)</script>
+</html>
